@@ -10,6 +10,8 @@ Tennis Club Manager is a responsive web application for running a single tennis 
 
 The first release targets a **small club in Colombia (under ~200 members, 1–3 courts)** with a **Spanish (`es-CO`) UI**, **Colombian pesos (COP)**, and the **America/Bogota** timezone.
 
+The architecture is deliberately built with **extensibility seams** (see [§6.6](#66-extensibility--future-features)): UI copy and notification templates are localized from day one, scheduling uses sport-agnostic facilities/resources, and billing documents are decoupled from their source. Adding more languages, other sports, or an online store later is additive rather than a rewrite. Multi-club tenancy is a larger step and is intentionally out of scope for v1.
+
 ### Goals
 
 - Give the club one place to manage members, staff, classes, courts, and money.
@@ -109,20 +111,20 @@ A user can hold **multiple roles** (for example, a club manager who also plays t
 
 ### 4.3 Classes, events, and scheduling
 
-**Resources:** courts (configurable, with surface/indoor notes), coaches (users with `coach` role), and members.
+**Facilities and resources:** courts are stored as generic `facilities` records with a `sport_key` (seeded as `tennis` in v1), a facility type (court, field, track, rink, …), name, surface, indoor/outdoor, and active flag. Other schedulable resources are coaches (users with `coach` role) and members. In the v1 tennis UI, facilities are labelled "canchas/courts"; the model does not hard-code tennis.
 
 **Programs**
 
-- `group_class`: recurring weekly sessions (start/end date, weekday, start/end time, coach, court, capacity). Enrollment is for the series; tuition cadence is monthly, per term, or one-time/package.
+- `group_class`: recurring weekly sessions (start/end date, weekday, start/end time, coach, facility, capacity). Enrollment is for the series; tuition cadence is monthly, per term, or one-time/package.
 - `clinic` / `camp` / `event`: one or more sessions with capacity, price, and optional enrollment deadline.
-- `private_lesson`: one-to-one booking with a coach and a court for a chosen duration; price per lesson or package.
-- `court_reservation`: member books an available court for a chosen slot; fee is configurable per court/time band or may be included (COP 0).
+- `private_lesson`: one-to-one booking with a coach and a facility for a chosen duration; price per lesson or package.
+- `facility_reservation` (court reservation in v1): member books an available facility for a chosen slot; fee is configurable per facility/time band or may be included (COP 0).
 
 **Scheduling rules (configurable in club settings, overridable per program)**
 
 - **Booking horizon:** how many days ahead members can book/enroll (e.g., 14 days).
 - **Cancellation window:** minimum notice before a session/booking (e.g., 24 hours). Cancellations inside the window are marked late; staff decide whether to charge/forfeit. Late-cancelled spots may be released to the waitlist.
-- **Conflict prevention:** no two active bookings may overlap for the same court, coach, or member. Enforced inside database transactions and backed by PostgreSQL exclusion constraints.
+- **Conflict prevention:** no two active bookings may overlap for the same facility, coach, or member. Enforced inside database transactions and backed by PostgreSQL exclusion constraints.
 - **Capacity:** enrollments/registrations cannot exceed capacity; staff can override capacity with a warning.
 - **Waitlist:** when a program is full, members join an ordered waitlist. When a spot opens, the first entry receives an offer with an expiry window (configurable, e.g., 24 hours). If not accepted, the offer moves to the next entry.
 - **Staff controls:** front desk/managers can create, move, or cancel bookings for members; block court/coach time (maintenance, holidays, private use); and override conflicts with an audit-logged reason.
@@ -135,7 +137,7 @@ A user can hold **multiple roles** (for example, a club manager who also plays t
 **Chart of accounts (lightweight)**
 
 - **Charges** (money owed): generated from subscriptions, class tuition, private lessons/court fees, one-off charges, and registration fees. Each charge has a type, description, amount, due date, and optional discount.
-- **Invoices:** generated in billing runs (or manually), grouping one member's due charges into a numbered invoice with issue/due dates and lines. Internal receipts/documents only.
+- **Invoices:** generated in billing runs (or manually), grouping one member's due charges into a numbered invoice with issue/due dates and lines. Internal receipts/documents only. Invoice lines reference a generic `source_type`/`source_id` (subscription, enrollment, booking, manual charge), so future billable modules (e.g., store orders) can generate invoices without changing the finance core.
 - **Payments:** recorded against invoices (or as account credit). Supports partial payments and overpayment credit.
   - `cash`: recorded by front desk/finance with receipt number and received-by user.
   - `bank_transfer`: recorded with reference and optional proof; status `pending` until confirmed by finance.
@@ -175,11 +177,11 @@ Core entities and key relationships (full schema will be defined in migrations d
 
 | Area | Entities |
 |---|---|
-| Identity | `users`, `roles`, `user_roles`, `invitations`, auth sessions/accounts (managed by Better Auth) |
+| Identity | `users` (including `locale` preference), `roles`, `user_roles`, `invitations`, auth sessions/accounts (managed by Better Auth) |
 | Members | `members`, `member_guardians`, `member_notes` |
-| Settings | `club_settings` (single row: name, logo, contact, currency, timezone, booking/cancellation/horizon settings, grace period, notification channel toggles) |
+| Settings | `club_settings` (single row: name, logo, contact, default locale, currency, timezone, enabled sports/terminology labels, booking/cancellation/horizon settings, grace period, notification channel toggles), `sports` (seeded with `tennis`) |
 | Memberships | `membership_plans`, `subscriptions`, `discounts`, `subscription_discounts` |
-| Scheduling | `courts`, `programs`, `program_sessions`, `enrollments`, `waitlist_entries`, `bookings` (private lessons & court reservations), `resource_blocks` (unified occupancy intervals for courts/coaches/members), `staff_blocks` |
+| Scheduling | `facilities` (tennis courts in v1), `programs` (`sport_key`), `program_sessions`, `enrollments`, `waitlist_entries`, `bookings` (private lessons & facility reservations), `resource_blocks` (unified occupancy intervals for facilities/coaches/members), `staff_blocks` |
 | Finance | `charges`, `invoices`, `invoice_lines`, `payments`, `payment_allocations`, `refunds` (optional later), `expenses`, `wompi_transactions` |
 | Notifications | `notifications`, `notification_deliveries`, `notification_preferences`, `announcements` |
 | Platform | `audit_logs`, `jobs` (outbox/background jobs), `attachments` (S3 object keys) |
@@ -189,9 +191,9 @@ Core entities and key relationships (full schema will be defined in migrations d
 - `users` 1—N `user_roles`; `members.user_id` is optional and unique.
 - `member_guardians` links a guardian `user_id` to a junior `member_id` (and optionally an adult member acting as guardian).
 - A subscription belongs to one member and one plan; an enrollment belongs to one member and one program.
-- `resource_blocks` stores time ranges (`tstzrange`) per resource (`court`, `coach`, `member`) with a source reference; PostgreSQL GiST exclusion constraints prevent overlaps. One calendar event may produce multiple resource blocks atomically.
-- An invoice has many invoice lines; payments are applied to invoices through payment allocations. Account credit is represented as unallocated payment balance.
-- All money columns are integers in minor units; all timestamps are `timestamptz` in UTC, rendered in `America/Bogota`.
+- `resource_blocks` stores time ranges (`tstzrange`) per resource (`facility`, `coach`, `member`) with a source reference; PostgreSQL GiST exclusion constraints prevent overlaps. One calendar event may produce multiple resource blocks atomically.
+- An invoice has many invoice lines; each line may reference a billable source (`source_type`, `source_id`). Payments are applied to invoices through payment allocations. Account credit is represented as unallocated payment balance.
+- All money columns are integers in minor units; all timestamps are `timestamptz` in UTC, rendered in the club's configured timezone (America/Bogota in v1). Display currency, locale, and timezone come from settings, never hard-coded constants.
 
 ## 6. Technical architecture
 
@@ -202,12 +204,13 @@ Core entities and key relationships (full schema will be defined in migrations d
 | Language | TypeScript (strict) | One language end-to-end; chosen by user |
 | Framework | Next.js (App Router) + React | Full-stack server rendering, server actions/route handlers, strong ecosystem, single deployable |
 | UI | Tailwind CSS + shadcn/ui (Radix primitives), lucide icons | Accessible, fast to build a clean Spanish UI; responsive by default |
+| i18n | `next-intl` message catalogs with ICU placeholders (`messages/es-CO.json`) | Spanish v1; adding a language is a translation file + locale setting, not a code rewrite |
 | Forms/validation | React Hook Form + Zod (shared schemas) | Consistent client/server validation |
 | Database | PostgreSQL | Relational integrity, transactions, exclusion constraints |
 | ORM/migrations | Drizzle ORM + drizzle-kit | Typed SQL-first schema; explicit migrations; good fit for exclusion constraints and reporting queries |
 | Auth | Better Auth (email/password, sessions, admin/invite support) integrated with Drizzle | Own the data, supports invites/reset, avoids rolling auth crypto |
-| Dates | `date-fns` + `date-fns-tz` | Timezone-safe calculations for America/Bogota |
-| Calendar | Custom day/week resource calendar built on Tailwind + date-fns | No paid resource-timeline license; tailored to courts/coaches/members |
+| Dates | `date-fns` + `date-fns-tz` with locale-aware formatting | Timezone/locale-safe calculations using the club timezone |
+| Calendar | Custom day/week resource calendar built on Tailwind + date-fns | No paid resource-timeline license; tailored to facilities/coaches/members |
 | PDF/CSV | Server-side PDF generation for receipts/statements; CSV exports | No external invoicing service required in v1 |
 | File storage | S3-compatible object storage (e.g., Cloudflare R2 / AWS S3) | Receipts, proofs of transfer, member photos |
 | Background jobs | DB-backed `jobs` table + separate worker process (`FOR UPDATE SKIP LOCKED`) | No extra infra; reliable retries; one codebase |
@@ -230,13 +233,15 @@ src/
     auth/                   # auth config, session helpers, RBAC policies
     members/                # profiles, guardians, invitations
     memberships/            # plans, subscriptions, discounts
-    scheduling/             # courts, programs, sessions, bookings, waitlist, rules
+    scheduling/             # facilities, programs, sessions, bookings, waitlist, rules
     finance/                # charges, invoices, payments, expenses, reports
     notifications/          # templates, outbox handlers, channel adapters
-    settings/               # club settings
+    settings/               # club settings, sports/facilities catalog
     audit/
   lib/                      # db client, env config, money, dates, errors, result helpers
   components/               # shared UI (shadcn/ui wrappers, layout, forms)
+  i18n/                     # locale config, next-intl helpers, formatting utilities
+  messages/                 # es-CO.json (and future locale catalogs)
   db/
     schema/                 # Drizzle schema files per module
     migrations/
@@ -252,7 +257,7 @@ docs/                       # DESIGN.md, IMPLEMENTATION_PLAN.md, ADRs
 - Domain rules live in services/DB constraints, not in UI components.
 - Every mutating service runs inside a DB transaction where multiple records must stay consistent (e.g., booking + resource blocks + notification outbox).
 - User-friendly errors: typed domain errors mapped to clear Spanish messages; no stack traces shown to users.
-- All UI strings are in Spanish (`es-CO`) through a central copy approach so Spanish/English can be added later.
+- All UI copy is referenced through `next-intl` message keys — no hard-coded strings in components. v1 ships `messages/es-CO.json`; adding a locale means adding a catalog and enabling it in config. Database-backed content that staff write (plan names, announcements, templates) stores a locale tag and can gain a `translations` table later if staff want bilingual content.
 
 ### 6.3 Integrations and adapters
 
@@ -280,7 +285,20 @@ Jobs are idempotent (unique dedupe keys), retried with backoff, and observable (
 
 - Environment variables validated at startup with Zod (`DATABASE_URL`, auth secret, base URL, Wompi keys, email/WhatsApp/SMS credentials, storage credentials).
 - Secrets are never committed; `.env.example` documents required variables.
-- Seed script creates roles, a default admin (credentials printed once), default Spanish templates, sample courts, and default club settings for local development.
+- Seed script creates roles, a default admin (credentials printed once), default Spanish templates, the `tennis` sport, sample facilities (courts), and default club settings for local development.
+
+### 6.6 Extensibility & future features
+
+These are **not built in v1**, but the design keeps seams so they can be added later without rewriting the core:
+
+| Future feature | What we do now (cost is small) | What gets added later | Effort / caveats |
+|---|---|---|---|
+| **More UI languages** (e.g., English) | All UI copy in `next-intl` message catalogs; user + club locale preference; notification templates keyed by `event + channel + locale`; locale/timezone/currency from settings | Translation catalogs, locale switcher, enabling locales in config, translated notification templates; optional content-translation table for staff-entered content | Low–medium. Main work is translating copy and verifying layouts for longer text |
+| **Other sports** (soccer, skating, running, etc.) | Facilities are generic (`facility` + `sport_key` + type) instead of a hard-coded `courts` table; programs carry `sport_key`; scheduling occupies generic resources; sport-specific UI labels come from message catalogs/terminology settings | Admin UI to manage sports/facilities, sport-specific labels/rules, coach-sport assignments, filters by sport; possibly sport-specific attributes (e.g., court surface, lane count) | Low–medium for another sport using time-slot resources; higher for sports needing very different formats (e.g., race timing, team leagues) which would be new modules |
+| **Online store** (rackets, grips, apparel, etc.) | Invoices/lines reference generic billable sources; Wompi payment adapter; notification outbox; S3 storage; audit log; RBAC — all reusable | New `catalog`/`commerce` module: products, variants, prices, stock, cart, orders, order lines, shipping/pickup, order invoices, stock movements, store admin and member/public storefront; new permission keys | Medium–large. Additive module, but needs decisions on inventory, taxes, shipping, returns, and whether the store is members-only or public |
+| **Multi-club SaaS** | None committed in v1 (single-club settings row) | Tenant/organization model, `organization_id` on every table, tenant-scoped auth/RLS, per-club branding/billing, signup/onboarding | **Large and invasive to retrofit.** If selling to multiple clubs is likely within a year, decide before Phase 0 so tenant keys can be added from the start |
+
+**Rule of thumb:** keep v1 focused on the tennis club, but never hard-code the things that are cheap to parameterize now: language, locale, timezone, currency, sport key, facility type, billable source, and payment/notification providers.
 
 ## 7. Security, privacy, and operations
 
@@ -300,12 +318,12 @@ Jobs are idempotent (unique dedupe keys), retried with backoff, and observable (
 - Native iOS/Android apps.
 - DIAN electronic invoicing, tax declarations, or payroll.
 - Full accounting (general ledger, balance sheet) or bank feed integration.
-- POS/bar/shop inventory, tournament brackets/league management, or gym access control.
+- Bar/restaurant POS, online store/product catalog/inventory/shipping, tournament brackets/league management, or gym access control (store is an additive future module; see §6.6).
 - Automated card-on-file recurring charges (members pay online per invoice; no stored cards).
 - Coach payouts or commission calculations.
 - Junior direct logins (guardians manage juniors in v1).
 - Migration from an existing system (can be CSV-imported in a later phase if needed).
-- Multi-language UI beyond Spanish (architecture allows adding later).
+- Additional UI languages beyond Spanish, other sports' dedicated workflows, and multi-club tenancy (extensibility seams are built now — see §6.6).
 
 ## 9. Assumptions and open questions
 
@@ -326,10 +344,10 @@ These were not explicitly answered during brainstorming; reasonable defaults are
 
 Detailed tasks, files, and acceptance criteria live in `docs/IMPLEMENTATION_PLAN.md`.
 
-1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, auth/RBAC foundation, app shell, settings.
+1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, i18n scaffolding, auth/RBAC foundation, app shell, settings.
 2. **Phase 1 — Members & accounts:** staff-created members, invitations, guardians, staff/coach accounts, member portal shell.
 3. **Phase 2 — Memberships & manual billing:** plans, subscriptions, charges/invoices, discounts, cash/cash-transfer payments, receipts.
-4. **Phase 3 — Classes, calendar & bookings:** courts, programs, sessions, enrollments, private lessons, court reservations, rules, waitlist, staff overrides, calendar UI.
+4. **Phase 3 — Classes, calendar & bookings:** facilities (courts), programs, sessions, enrollments, private lessons, court reservations, rules, waitlist, staff overrides, calendar UI.
 5. **Phase 4 — Online payments:** Wompi checkout, webhook processing, reconciliation, receipts.
 6. **Phase 5 — Expenses & reports:** expenses module, financial reports, dashboard, CSV/PDF exports.
 7. **Phase 6 — Notifications:** in-app + email, announcement composer, reminder/billing/waitlist jobs, then WhatsApp and SMS adapters with delivery logs.
