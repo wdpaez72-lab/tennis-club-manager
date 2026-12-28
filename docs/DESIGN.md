@@ -1,6 +1,6 @@
 # Tennis Club Manager — Product & Technical Design
 
-**Status:** Draft for review
+**Status:** Approved (2026-12-28)
 **Date:** 2026-12-28
 **Owner:** William Páez (`wdpaez72-lab`)
 
