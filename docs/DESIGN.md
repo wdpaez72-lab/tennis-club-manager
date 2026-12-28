@@ -10,7 +10,7 @@ Tennis Club Manager is a responsive web application for running a single tennis 
 
 The first release targets a **small club in Colombia (under ~200 members, 1–3 courts)** with a **Spanish (`es-CO`) UI**, **Colombian pesos (COP)**, and the **America/Bogota** timezone.
 
-The architecture is deliberately built with **extensibility seams** (see [§6.6](#66-extensibility--future-features)): UI copy and notification templates are localized from day one, scheduling uses sport-agnostic facilities/resources, and billing documents are decoupled from their source. Adding more languages, other sports, or an online store later is additive rather than a rewrite. Multi-club tenancy is a larger step and is intentionally out of scope for v1.
+The architecture is deliberately built with **extensibility seams** (see [§6.6](#66-extensibility--future-features)): UI copy and notification templates are localized from day one, scheduling uses sport-agnostic facilities/resources, and billing documents are decoupled from their source. Adding more languages, other sports, or an online store later is additive rather than a rewrite. **Multi-club tenancy is an explicitly planned future feature** (see [§9](#9-future-roadmap-post-v1)); v1 ships a single-club experience but uses a tenant-ready data model (`organizations` + `organization_id` + org-scoped services) so multi-club can be introduced without a rewrite.
 
 ### Goals
 
@@ -49,6 +49,7 @@ The architecture is deliberately built with **extensibility seams** (see [§6.6]
 | Account creation | Staff invite members; guardians get access to their juniors |
 | Deployment | Cloud hosting |
 | Club size | Small (under 200 members) |
+| Confirmed future roadmap | Multi-club tenancy (explicitly planned), additional UI languages, other sports, online store — see [§9](#9-future-roadmap-post-v1) |
 
 ## 3. Roles and permissions
 
@@ -173,13 +174,13 @@ Role-aware home showing relevant cards: today's sessions and bookings, unpaid/ov
 
 ## 5. Data model (conceptual)
 
-Core entities and key relationships (full schema will be defined in migrations during implementation):
+Core entities and key relationships (full schema will be defined in migrations during implementation). **Every tenant-owned table below includes a non-null `organization_id` FK to `organizations`**, even though v1 seeds and uses a single organization:
 
 | Area | Entities |
 |---|---|
-| Identity | `users` (including `locale` preference), `roles`, `user_roles`, `invitations`, auth sessions/accounts (managed by Better Auth) |
+| Tenancy & settings | `organizations` (one seeded row in v1), `organization_settings` (1:1 with organization: name, logo, contact, default locale, currency, timezone, enabled sports/terminology labels, booking/cancellation/horizon rules, grace period, notification channel toggles), `sports` (seeded with `tennis`) |
+| Identity | `users` (global identity, including `locale` preference), `roles`, `user_roles` (organization-scoped), `invitations`, auth sessions/accounts (managed by Better Auth) |
 | Members | `members`, `member_guardians`, `member_notes` |
-| Settings | `club_settings` (single row: name, logo, contact, default locale, currency, timezone, enabled sports/terminology labels, booking/cancellation/horizon settings, grace period, notification channel toggles), `sports` (seeded with `tennis`) |
 | Memberships | `membership_plans`, `subscriptions`, `discounts`, `subscription_discounts` |
 | Scheduling | `facilities` (tennis courts in v1), `programs` (`sport_key`), `program_sessions`, `enrollments`, `waitlist_entries`, `bookings` (private lessons & facility reservations), `resource_blocks` (unified occupancy intervals for facilities/coaches/members), `staff_blocks` |
 | Finance | `charges`, `invoices`, `invoice_lines`, `payments`, `payment_allocations`, `refunds` (optional later), `expenses`, `wompi_transactions` |
@@ -188,12 +189,14 @@ Core entities and key relationships (full schema will be defined in migrations d
 
 **Relationship highlights**
 
-- `users` 1—N `user_roles`; `members.user_id` is optional and unique.
-- `member_guardians` links a guardian `user_id` to a junior `member_id` (and optionally an adult member acting as guardian).
+- `organizations` is the club/tenant. In v1 exactly one organization is seeded and the UI never exposes switching or creation; the same schema supports many organizations later.
+- `users` are global identities. `user_roles` and `members` are scoped to an organization, so one person can later be a member of one club and a coach at another; `members.user_id` is optional and unique per organization.
+- `member_guardians` links a guardian `user_id` to a junior `member_id` (and optionally an adult member acting as guardian), within the same organization.
+- Every service/repository function receives an organization context resolved from the authenticated session (or the seeded default organization for public flows); no tenant-owned query runs without an `organization_id` filter. Human-readable unique values (invoice numbers, receipt numbers, facility names) are unique **per organization**. PostgreSQL row-level security can be layered on later as defense in depth.
 - A subscription belongs to one member and one plan; an enrollment belongs to one member and one program.
 - `resource_blocks` stores time ranges (`tstzrange`) per resource (`facility`, `coach`, `member`) with a source reference; PostgreSQL GiST exclusion constraints prevent overlaps. One calendar event may produce multiple resource blocks atomically.
 - An invoice has many invoice lines; each line may reference a billable source (`source_type`, `source_id`). Payments are applied to invoices through payment allocations. Account credit is represented as unallocated payment balance.
-- All money columns are integers in minor units; all timestamps are `timestamptz` in UTC, rendered in the club's configured timezone (America/Bogota in v1). Display currency, locale, and timezone come from settings, never hard-coded constants.
+- All money columns are integers in minor units; all timestamps are `timestamptz` in UTC, rendered in the organization's configured timezone (America/Bogota in v1). Display currency, locale, and timezone come from organization settings, never hard-coded constants.
 
 ## 6. Technical architecture
 
@@ -230,13 +233,14 @@ src/
     (member)/               # member portal (own + juniors)
     api/                    # /api/wompi/webhook, /api/health, /api/jobs/tick (if needed)
   modules/
-    auth/                   # auth config, session helpers, RBAC policies
+    auth/                   # auth config, session helpers, org context resolution, RBAC policies
+    organizations/          # organizations, organization settings, staff invites, tenant helpers
     members/                # profiles, guardians, invitations
     memberships/            # plans, subscriptions, discounts
     scheduling/             # facilities, programs, sessions, bookings, waitlist, rules
     finance/                # charges, invoices, payments, expenses, reports
     notifications/          # templates, outbox handlers, channel adapters
-    settings/               # club settings, sports/facilities catalog
+    settings/               # club-level config, sports/facilities catalog
     audit/
   lib/                      # db client, env config, money, dates, errors, result helpers
   components/               # shared UI (shadcn/ui wrappers, layout, forms)
@@ -253,7 +257,8 @@ docs/                       # DESIGN.md, IMPLEMENTATION_PLAN.md, ADRs
 
 **Principles**
 
-- Each module exposes a service layer with explicit, typed functions; server actions/route handlers are thin wrappers that authenticate, authorize, validate, and call services.
+- Each module exposes a service layer with explicit, typed functions; server actions/route handlers are thin wrappers that authenticate, resolve organization context, authorize, validate, and call services.
+- Every org-owned query and mutation is scoped by `organization_id`; cross-org access is denied and covered by isolation tests.
 - Domain rules live in services/DB constraints, not in UI components.
 - Every mutating service runs inside a DB transaction where multiple records must stay consistent (e.g., booking + resource blocks + notification outbox).
 - User-friendly errors: typed domain errors mapped to clear Spanish messages; no stack traces shown to users.
@@ -285,7 +290,7 @@ Jobs are idempotent (unique dedupe keys), retried with backoff, and observable (
 
 - Environment variables validated at startup with Zod (`DATABASE_URL`, auth secret, base URL, Wompi keys, email/WhatsApp/SMS credentials, storage credentials).
 - Secrets are never committed; `.env.example` documents required variables.
-- Seed script creates roles, a default admin (credentials printed once), default Spanish templates, the `tennis` sport, sample facilities (courts), and default club settings for local development.
+- Seed script creates the default organization, roles, a default admin (credentials printed once), default Spanish templates, the `tennis` sport, sample facilities (courts), and default organization settings for local development.
 
 ### 6.6 Extensibility & future features
 
@@ -296,9 +301,9 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 | **More UI languages** (e.g., English) | All UI copy in `next-intl` message catalogs; user + club locale preference; notification templates keyed by `event + channel + locale`; locale/timezone/currency from settings | Translation catalogs, locale switcher, enabling locales in config, translated notification templates; optional content-translation table for staff-entered content | Low–medium. Main work is translating copy and verifying layouts for longer text |
 | **Other sports** (soccer, skating, running, etc.) | Facilities are generic (`facility` + `sport_key` + type) instead of a hard-coded `courts` table; programs carry `sport_key`; scheduling occupies generic resources; sport-specific UI labels come from message catalogs/terminology settings | Admin UI to manage sports/facilities, sport-specific labels/rules, coach-sport assignments, filters by sport; possibly sport-specific attributes (e.g., court surface, lane count) | Low–medium for another sport using time-slot resources; higher for sports needing very different formats (e.g., race timing, team leagues) which would be new modules |
 | **Online store** (rackets, grips, apparel, etc.) | Invoices/lines reference generic billable sources; Wompi payment adapter; notification outbox; S3 storage; audit log; RBAC — all reusable | New `catalog`/`commerce` module: products, variants, prices, stock, cart, orders, order lines, shipping/pickup, order invoices, stock movements, store admin and member/public storefront; new permission keys | Medium–large. Additive module, but needs decisions on inventory, taxes, shipping, returns, and whether the store is members-only or public |
-| **Multi-club SaaS** | None committed in v1 (single-club settings row) | Tenant/organization model, `organization_id` on every table, tenant-scoped auth/RLS, per-club branding/billing, signup/onboarding | **Large and invasive to retrofit.** If selling to multiple clubs is likely within a year, decide before Phase 0 so tenant keys can be added from the start |
+| **Multi-club tenancy — confirmed future feature** | **Tenant-ready schema and services from Phase 0:** `organizations` table with a seeded default club, non-null `organization_id` on every tenant-owned table (settings, members, memberships, scheduling, finance, notifications, audit), org-scoped role assignments, per-org uniqueness constraints, and org-aware service/repository signatures. v1 hides organization switching/creation behind a single-club UI | Organization signup/onboarding, org switcher, org-scoped invitations and admin UI, per-org branding/terminology/currencies, per-org payment and messaging credentials, platform-owner/super-admin role, PostgreSQL RLS, cross-tenant isolation test suite, optional per-org subscription billing | **Low incremental cost now; large and invasive retrofit later.** Shipping single-club UX first keeps v1 simple while preserving a direct path to multi-club |
 
-**Rule of thumb:** keep v1 focused on the tennis club, but never hard-code the things that are cheap to parameterize now: language, locale, timezone, currency, sport key, facility type, billable source, and payment/notification providers.
+**Rule of thumb:** keep v1 focused on the tennis club, but never hard-code the things that are cheap to parameterize now: organization/tenant ID, language, locale, timezone, currency, sport key, facility type, billable source, and payment/notification providers.
 
 ## 7. Security, privacy, and operations
 
@@ -314,7 +319,7 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 
 ## 8. Non-goals (v1)
 
-- Multi-club tenancy / franchise management.
+- Multi-club tenancy in the v1 UX/behavior (franchise management, org switching, org signup) — **confirmed as a planned future feature**; tenant-ready schema/services are built from Phase 0 (see [§9](#9-future-roadmap-post-v1)).
 - Native iOS/Android apps.
 - DIAN electronic invoicing, tax declarations, or payroll.
 - Full accounting (general ledger, balance sheet) or bank feed integration.
@@ -323,9 +328,23 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 - Coach payouts or commission calculations.
 - Junior direct logins (guardians manage juniors in v1).
 - Migration from an existing system (can be CSV-imported in a later phase if needed).
-- Additional UI languages beyond Spanish, other sports' dedicated workflows, and multi-club tenancy (extensibility seams are built now — see §6.6).
+- Additional UI languages beyond Spanish and other sports' dedicated workflows in v1 (extensibility seams are built now — see §6.6 and §9).
 
-## 9. Assumptions and open questions
+## 9. Future roadmap (post-v1)
+
+The club owner has confirmed the following as **planned future capabilities** (not v1 scope). They guide architecture decisions now so they can be added without a rewrite:
+
+1. **Multi-club tenancy (confirmed, first-class roadmap item)**
+   - **Vision:** one deployment serves multiple clubs/organizations, each with isolated members, staff, plans, schedules, finances, notifications, branding, and settings. Users may belong to more than one organization with different roles; platform owners can manage organizations.
+   - **v1 foundation (tenant-ready, single-club UX):** exactly one seeded organization; `organization_id` on every tenant-owned table; `organization_settings` per organization; org-scoped `user_roles`, invitations, unique constraints, and service/repository context; cross-org access denied in services; audit logs carry `organization_id`. The UI, seed data, and flows behave as a single club.
+   - **Later work to activate multi-club:** organizations signup/onboarding and platform-owner admin; organization switcher and per-org session context; org-scoped member/staff invitations; per-org branding, terminology, locale/currency/timezone, and credentials for Wompi/email/WhatsApp/SMS; optional PostgreSQL row-level security as defense in depth; cross-tenant isolation tests; optional platform billing for clubs.
+   - **Why now:** adding `organization_id` and org context later is a large, invasive data migration across every module; adding the columns/context now is cheap and invisible to single-club users.
+2. **More UI languages** — `next-intl` catalogs from day one; adding a locale is additive (see §6.6).
+3. **Other sports** — sport-agnostic facilities/resources/programs from day one; new sports and facility types are additive (see §6.6).
+4. **Online store** — new commerce module reusing invoices, Wompi adapter, notifications, storage, RBAC, audit (see §6.6).
+5. **Other candidates** (not yet confirmed): native mobile app / PWA, tournament brackets, SMS/WhatsApp template management UI, CSV import from legacy systems.
+
+## 10. Assumptions and open questions
 
 These were not explicitly answered during brainstorming; reasonable defaults are assumed and can be changed before or during implementation:
 
@@ -340,11 +359,11 @@ These were not explicitly answered during brainstorming; reasonable defaults are
 9. **Provider accounts:** Wompi merchant account, email sender domain, WhatsApp Business account with approved templates, and SMS sender credentials are prerequisites for their integration phases; the app works without them until enabled.
 10. **Calendar slot granularity:** configurable (e.g., 30/60-minute increments) with a default of 60 minutes.
 
-## 10. High-level delivery phases
+## 11. High-level delivery phases
 
 Detailed tasks, files, and acceptance criteria live in `docs/IMPLEMENTATION_PLAN.md`.
 
-1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, i18n scaffolding, auth/RBAC foundation, app shell, settings.
+1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, tenant-ready organizations/`organization_id` foundation, i18n scaffolding, auth/org-context/RBAC foundation, app shell, settings.
 2. **Phase 1 — Members & accounts:** staff-created members, invitations, guardians, staff/coach accounts, member portal shell.
 3. **Phase 2 — Memberships & manual billing:** plans, subscriptions, charges/invoices, discounts, cash/cash-transfer payments, receipts.
 4. **Phase 3 — Classes, calendar & bookings:** facilities (courts), programs, sessions, enrollments, private lessons, court reservations, rules, waitlist, staff overrides, calendar UI.
