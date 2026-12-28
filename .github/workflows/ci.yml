@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Lint, typecheck, tests, build & E2E
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: tennis
+          POSTGRES_PASSWORD: tennis
+          POSTGRES_DB: tennis_club_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U tennis -d tennis_club_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://tennis:tennis@localhost:5433/tennis_club_test
+      TEST_DATABASE_URL: postgresql://tennis:tennis@localhost:5433/tennis_club_test
+      DATABASE_SSL: 'false'
+      BETTER_AUTH_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef0123456789
+      BETTER_AUTH_URL: http://localhost:3000
+      DEFAULT_ORGANIZATION_SLUG: default-club
+      SEED_ORGANIZATION_NAME: Club de Tenis
+      SEED_ADMIN_NAME: Test Administrator
+      SEED_ADMIN_EMAIL: admin@test.local
+      SEED_ADMIN_PASSWORD: TestPass123!
+      E2E_ADMIN_EMAIL: admin@test.local
+      E2E_ADMIN_PASSWORD: TestPass123!
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Format check
+        run: npm run format:check
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Unit tests
+        run: npm test
+
+      # Global setup applies Drizzle migrations to the test database; each test
+      # file truncates and runs the real seed, so the database is left seeded.
+      - name: Integration tests
+        run: npm run test:integration
+
+      - name: Build
+        run: npm run build
+
+      - name: Ensure seed data exists for E2E
+        run: npm run db:seed
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests
+        run: npm run test:e2e
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

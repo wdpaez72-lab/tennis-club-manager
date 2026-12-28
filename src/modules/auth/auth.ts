@@ -1,0 +1,83 @@
+import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { betterAuth } from 'better-auth';
+import { nextCookies } from 'better-auth/next-js';
+import { bearer } from 'better-auth/plugins/bearer';
+import { accounts, sessions, users, verifications } from '@/db/schema';
+import { getDb } from '@/lib/db';
+import { getServerEnv } from '@/lib/env';
+
+/**
+ * Better Auth configuration:
+ * - Email + password with secure httpOnly session cookies (web).
+ * - `bearer()` accepts `Authorization: Bearer <session token>` for the
+ *   versioned `/api/v1` API, reserving token auth for future native clients.
+ * - `nextCookies()` must be the last plugin so server actions can set cookies.
+ */
+export function createAuth() {
+  const env = getServerEnv();
+
+  return betterAuth({
+    appName: 'Tennis Club Manager',
+    secret: env.BETTER_AUTH_SECRET,
+    baseURL: env.BETTER_AUTH_URL,
+    database: drizzleAdapter(getDb(), {
+      provider: 'pg',
+      schema: {
+        user: users,
+        session: sessions,
+        account: accounts,
+        verification: verifications,
+      },
+      transaction: true,
+    }),
+    emailAndPassword: {
+      enabled: true,
+      minPasswordLength: 8,
+      autoSignIn: false,
+    },
+    user: {
+      additionalFields: {
+        locale: {
+          type: 'string',
+          required: false,
+          defaultValue: 'es-CO',
+          input: false,
+        },
+      },
+    },
+    session: {
+      expiresIn: 60 * 60 * 24 * 7, // 7 days
+      updateAge: 60 * 60 * 24, // refresh sliding expiry at most once a day
+    },
+    rateLimit: {
+      // Better Auth's built-in limiter guards /api/auth/* in production.
+      // Login server actions additionally use our own helper (rate-limit.ts)
+      // so local/dev and non-production deployments are throttled too.
+      enabled: env.NODE_ENV === 'production',
+      window: 60,
+      max: 120,
+      customRules: {
+        '/sign-in/email': { window: 60, max: 10 },
+        '/sign-up/email': { window: 60, max: 5 },
+      },
+    },
+    advanced: {
+      cookiePrefix: 'tennis-club',
+    },
+    plugins: [bearer(), nextCookies()],
+  });
+}
+
+export type Auth = ReturnType<typeof createAuth>;
+
+let cachedAuth: Auth | undefined;
+
+/** Lazy singleton so importing this module does not require env at build time. */
+export function getAuth(): Auth {
+  if (!cachedAuth) cachedAuth = createAuth();
+  return cachedAuth;
+}
+
+export function resetAuthForTests(): void {
+  cachedAuth = undefined;
+}
