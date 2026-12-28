@@ -10,7 +10,9 @@ Tennis Club Manager is a responsive web application for running a single tennis 
 
 The first release targets a **small club in Colombia (under ~200 members, 1–3 courts)** with a **Spanish (`es-CO`) UI**, **Colombian pesos (COP)**, and the **America/Bogota** timezone.
 
-The architecture is deliberately built with **extensibility seams** (see [§6.6](#66-extensibility--future-features)): UI copy and notification templates are localized from day one, scheduling uses sport-agnostic facilities/resources, and billing documents are decoupled from their source. Adding more languages, other sports, or an online store later is additive rather than a rewrite. **Multi-club tenancy is an explicitly planned future feature** (see [§9](#9-future-roadmap-post-v1)); v1 ships a single-club experience but uses a tenant-ready data model (`organizations` + `organization_id` + org-scoped services) so multi-club can be introduced without a rewrite.
+The architecture is deliberately built with **extensibility seams** (see [§6.6](#66-extensibility--future-features)): UI copy and notification templates are localized from day one, scheduling uses sport-agnostic facilities/resources, and billing documents are decoupled from their source. Adding more languages, other sports, or an online store later is additive rather than a rewrite.
+
+**Multi-club tenancy and mobile apps are explicitly planned future features** (see [§9](#9-future-roadmap-post-v1)). v1 ships a **mobile-responsive, single-club web experience** with PWA basics, but uses a tenant-ready data model (`organizations` + `organization_id` + org-scoped services), an API-first service layer with a versioned `/api/v1` JSON API, and mobile-capable auth so both multi-club and native/PWA mobile can be introduced without a rewrite.
 
 ### Goals
 
@@ -18,6 +20,7 @@ The architecture is deliberately built with **extensibility seams** (see [§6.6]
 - Let members self-serve: see and pay their balance, enroll in classes, join waitlists, and reserve courts.
 - Reduce manual work through automatic billing schedules, reminders, receipts, and waitlist handling.
 - Enforce booking and financial rules consistently (no double bookings, no unauthorized access).
+- Work smoothly on phones and tablets as well as desktops, with the backend ready for a future mobile app.
 - Be simple to operate and affordable to host for a small club.
 
 ### Success criteria for v1
@@ -27,12 +30,14 @@ The architecture is deliberately built with **extensibility seams** (see [§6.6]
 - Classes, private lessons, events, and court reservations share one conflict-free calendar.
 - Every payment and charge is traceable to a member and appears in reports.
 - Notifications are delivered through in-app, email, WhatsApp, and SMS channels with delivery logs.
+- Members can complete their core tasks from a phone browser, and the member/staff API is exposed through the versioned API that future mobile clients will consume.
 
 ## 2. Brainstorming decisions
 
 | Topic | Decision |
 |---|---|
-| Platform | Responsive web app (PWA-ready later) |
+| Platform (v1) | Responsive, mobile-first web app with PWA basics (manifest, icons, theme, installable shell) |
+| Mobile (confirmed future feature) | PWA enhancements + native iOS/Android app as a new client of the versioned `/api/v1` API |
 | Tenancy | Single club |
 | Accounts in v1 | Staff + members (adults); juniors managed by guardians |
 | Language / locale | Spanish UI, COP, America/Bogota |
@@ -49,7 +54,7 @@ The architecture is deliberately built with **extensibility seams** (see [§6.6]
 | Account creation | Staff invite members; guardians get access to their juniors |
 | Deployment | Cloud hosting |
 | Club size | Small (under 200 members) |
-| Confirmed future roadmap | Multi-club tenancy (explicitly planned), additional UI languages, other sports, online store — see [§9](#9-future-roadmap-post-v1) |
+| Confirmed future roadmap | Multi-club tenancy, mobile apps (PWA + native), additional UI languages, other sports, online store — see [§9](#9-future-roadmap-post-v1) |
 
 ## 3. Roles and permissions
 
@@ -206,7 +211,9 @@ Core entities and key relationships (full schema will be defined in migrations d
 |---|---|---|
 | Language | TypeScript (strict) | One language end-to-end; chosen by user |
 | Framework | Next.js (App Router) + React | Full-stack server rendering, server actions/route handlers, strong ecosystem, single deployable |
-| UI | Tailwind CSS + shadcn/ui (Radix primitives), lucide icons | Accessible, fast to build a clean Spanish UI; responsive by default |
+| UI | Tailwind CSS + shadcn/ui (Radix primitives), lucide icons | Accessible, mobile-first, fast to build a clean Spanish UI; responsive by default |
+| Mobile / PWA | Mobile-first layouts, web app manifest, icons, theme color, viewport/safe-area handling, installable PWA baseline in v1 | Works in phone browsers from day one; PWA upgrades and native mobile become additive |
+| Future mobile client | Expo / React Native (TypeScript) consuming the versioned `/api/v1` JSON API | Reuses the backend and API contract; added post-v1 without rewriting business logic |
 | i18n | `next-intl` message catalogs with ICU placeholders (`messages/es-CO.json`) | Spanish v1; adding a language is a translation file + locale setting, not a code rewrite |
 | Forms/validation | React Hook Form + Zod (shared schemas) | Consistent client/server validation |
 | Database | PostgreSQL | Relational integrity, transactions, exclusion constraints |
@@ -231,7 +238,10 @@ src/
     (auth)/                 # login, invite acceptance, password reset
     (staff)/                # admin/manager/front desk/finance/coach views
     (member)/               # member portal (own + juniors)
-    api/                    # /api/wompi/webhook, /api/health, /api/jobs/tick (if needed)
+    api/
+      v1/                   # versioned JSON API for future mobile clients (same services as web)
+      wompi/                # payment webhook
+      health/               # health check
   modules/
     auth/                   # auth config, session helpers, org context resolution, RBAC policies
     organizations/          # organizations, organization settings, staff invites, tenant helpers
@@ -250,6 +260,7 @@ src/
     schema/                 # Drizzle schema files per module
     migrations/
     seed.ts
+public/                     # manifest.webmanifest, icons, PWA assets
 worker/                     # background worker entrypoint (billing runs, reminders, waitlist expiry, delivery)
 tests/                      # integration + e2e
 docs/                       # DESIGN.md, IMPLEMENTATION_PLAN.md, ADRs
@@ -257,7 +268,8 @@ docs/                       # DESIGN.md, IMPLEMENTATION_PLAN.md, ADRs
 
 **Principles**
 
-- Each module exposes a service layer with explicit, typed functions; server actions/route handlers are thin wrappers that authenticate, resolve organization context, authorize, validate, and call services.
+- Each module exposes a service layer with explicit, typed functions; server actions and route handlers are thin wrappers that authenticate, resolve organization context, authorize, validate, and call services.
+- **API-first for client parity:** the same org-aware services are exposed through a versioned `/api/v1` JSON API with Zod-validated DTOs and an OpenAPI contract, so the future mobile app consumes the same backend as the web UI. Web pages use server actions calling the same services. API changes are additive within a version; breaking changes go to `/api/v2`.
 - Every org-owned query and mutation is scoped by `organization_id`; cross-org access is denied and covered by isolation tests.
 - Domain rules live in services/DB constraints, not in UI components.
 - Every mutating service runs inside a DB transaction where multiple records must stay consistent (e.g., booking + resource blocks + notification outbox).
@@ -272,6 +284,7 @@ docs/                       # DESIGN.md, IMPLEMENTATION_PLAN.md, ADRs
 - **WhatsApp:** Meta WhatsApp Business Cloud API; message templates managed in Meta Business Manager; template names mapped to event keys.
 - **SMS:** provider adapter (e.g., Twilio or a Colombian SMS provider) configured via env.
 - **Storage:** S3-compatible client; signed URLs for uploads/downloads; file type/size validation.
+- **Mobile push (future):** the notification outbox/channel abstraction reserves a `push` channel; a future Expo/FCM/APNs adapter plugs in without changing domain events. Device registration endpoints and a CORS allowlist for the mobile/web origins are added when the mobile client starts.
 
 ### 6.4 Job processing
 
@@ -302,12 +315,13 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 | **Other sports** (soccer, skating, running, etc.) | Facilities are generic (`facility` + `sport_key` + type) instead of a hard-coded `courts` table; programs carry `sport_key`; scheduling occupies generic resources; sport-specific UI labels come from message catalogs/terminology settings | Admin UI to manage sports/facilities, sport-specific labels/rules, coach-sport assignments, filters by sport; possibly sport-specific attributes (e.g., court surface, lane count) | Low–medium for another sport using time-slot resources; higher for sports needing very different formats (e.g., race timing, team leagues) which would be new modules |
 | **Online store** (rackets, grips, apparel, etc.) | Invoices/lines reference generic billable sources; Wompi payment adapter; notification outbox; S3 storage; audit log; RBAC — all reusable | New `catalog`/`commerce` module: products, variants, prices, stock, cart, orders, order lines, shipping/pickup, order invoices, stock movements, store admin and member/public storefront; new permission keys | Medium–large. Additive module, but needs decisions on inventory, taxes, shipping, returns, and whether the store is members-only or public |
 | **Multi-club tenancy — confirmed future feature** | **Tenant-ready schema and services from Phase 0:** `organizations` table with a seeded default club, non-null `organization_id` on every tenant-owned table (settings, members, memberships, scheduling, finance, notifications, audit), org-scoped role assignments, per-org uniqueness constraints, and org-aware service/repository signatures. v1 hides organization switching/creation behind a single-club UI | Organization signup/onboarding, org switcher, org-scoped invitations and admin UI, per-org branding/terminology/currencies, per-org payment and messaging credentials, platform-owner/super-admin role, PostgreSQL RLS, cross-tenant isolation test suite, optional per-org subscription billing | **Low incremental cost now; large and invasive retrofit later.** Shipping single-club UX first keeps v1 simple while preserving a direct path to multi-club |
+| **Mobile app & PWA — confirmed future feature** | **Mobile-ready from Phase 0:** mobile-first responsive layouts verified on phone viewports; PWA manifest, icons, theme color, viewport/safe-area handling; business logic in org-aware services exposed through versioned `/api/v1` JSON endpoints with shared Zod DTOs + OpenAPI; cookie sessions for web plus bearer/session-token support reserved for native clients; notification channel abstraction ready for a `push` adapter | **PWA track:** service worker/offline caching for schedule/member pass, install prompt, push notifications. **Native track:** Expo/React Native app consuming `/api/v1` (member-first: login, bookings/classes, waitlist, invoices + Wompi checkout, push notifications, member QR/pass; staff workflows later), device registration, Expo/FCM/APNs push adapter, deep links, secure storage, store release and mobile QA | **Low–medium for v1 foundations; medium for PWA upgrades; medium–large for the native app.** Adding mobile after business logic is trapped in web-only server actions would be a rewrite — keeping service/API/token seams now avoids that |
 
-**Rule of thumb:** keep v1 focused on the tennis club, but never hard-code the things that are cheap to parameterize now: organization/tenant ID, language, locale, timezone, currency, sport key, facility type, billable source, and payment/notification providers.
+**Rule of thumb:** keep v1 focused on the tennis club, but never hard-code the things that are cheap to parameterize now: organization/tenant ID, language, locale, timezone, currency, sport key, facility type, billable source, payment/notification providers, client surface (web/mobile), and API contracts.
 
 ## 7. Security, privacy, and operations
 
-- **AuthN/AuthZ:** secure httpOnly/sameSite cookies, CSRF protections from framework/server actions, rate limiting on login/invite/reset endpoints, server-side permission checks on every action and data query.
+- **AuthN/AuthZ:** secure httpOnly/sameSite cookies and CSRF protections for web; bearer/session tokens with expiry and revocation for future native clients; rate limiting on login/invite/reset/API endpoints; server-side permission checks on every action, API route, and data query.
 - **Input validation:** Zod schemas at the boundary; parameterized queries via Drizzle; file upload validation.
 - **Webhooks:** verify Wompi signatures and timestamp/nonce; reject unknown or malformed events; idempotent processing.
 - **Privacy:** minimize collected data; restrict medical notes and documents to appropriate roles; record consent for WhatsApp/SMS; support member data export/deletion requests consistent with Colombian data-protection practices (Ley 1581); audit log for sensitive access/changes.
@@ -320,7 +334,7 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 ## 8. Non-goals (v1)
 
 - Multi-club tenancy in the v1 UX/behavior (franchise management, org switching, org signup) — **confirmed as a planned future feature**; tenant-ready schema/services are built from Phase 0 (see [§9](#9-future-roadmap-post-v1)).
-- Native iOS/Android apps.
+- Native iOS/Android app in v1, and advanced PWA features (offline mode, push) — **mobile is a confirmed future roadmap feature**; v1 ships mobile-responsive web + PWA basics + mobile-ready API/auth foundations (see [§9](#9-future-roadmap-post-v1)).
 - DIAN electronic invoicing, tax declarations, or payroll.
 - Full accounting (general ledger, balance sheet) or bank feed integration.
 - Bar/restaurant POS, online store/product catalog/inventory/shipping, tournament brackets/league management, or gym access control (store is an additive future module; see §6.6).
@@ -329,6 +343,7 @@ These are **not built in v1**, but the design keeps seams so they can be added l
 - Junior direct logins (guardians manage juniors in v1).
 - Migration from an existing system (can be CSV-imported in a later phase if needed).
 - Additional UI languages beyond Spanish and other sports' dedicated workflows in v1 (extensibility seams are built now — see §6.6 and §9).
+- Native mobile app store deployment and offline-first native features in v1.
 
 ## 9. Future roadmap (post-v1)
 
@@ -339,10 +354,15 @@ The club owner has confirmed the following as **planned future capabilities** (n
    - **v1 foundation (tenant-ready, single-club UX):** exactly one seeded organization; `organization_id` on every tenant-owned table; `organization_settings` per organization; org-scoped `user_roles`, invitations, unique constraints, and service/repository context; cross-org access denied in services; audit logs carry `organization_id`. The UI, seed data, and flows behave as a single club.
    - **Later work to activate multi-club:** organizations signup/onboarding and platform-owner admin; organization switcher and per-org session context; org-scoped member/staff invitations; per-org branding, terminology, locale/currency/timezone, and credentials for Wompi/email/WhatsApp/SMS; optional PostgreSQL row-level security as defense in depth; cross-tenant isolation tests; optional platform billing for clubs.
    - **Why now:** adding `organization_id` and org context later is a large, invasive data migration across every module; adding the columns/context now is cheap and invisible to single-club users.
-2. **More UI languages** — `next-intl` catalogs from day one; adding a locale is additive (see §6.6).
-3. **Other sports** — sport-agnostic facilities/resources/programs from day one; new sports and facility types are additive (see §6.6).
-4. **Online store** — new commerce module reusing invoices, Wompi adapter, notifications, storage, RBAC, audit (see §6.6).
-5. **Other candidates** (not yet confirmed): native mobile app / PWA, tournament brackets, SMS/WhatsApp template management UI, CSV import from legacy systems.
+2. **Mobile access — web browsers now, mobile apps later (confirmed, first-class roadmap item)**
+   - **Vision:** the app works in any web browser on desktop and phone from v1. Later, the club can offer an **installable PWA** (home-screen app, offline-friendly schedule/member pass, push notifications) and a **native iOS/Android app** built with Expo/React Native: member-first (login, classes/bookings, waitlist, invoices + Wompi checkout, push notifications, member QR/pass), with staff workflows added afterwards if desired.
+   - **v1 foundation (mobile-ready, web delivered):** mobile-first responsive UI verified on small viewports; PWA manifest, icons, theme color, viewport/safe-area setup; business logic in org-aware services; versioned `/api/v1` JSON API with shared Zod DTOs and an OpenAPI contract; cookie sessions for web plus bearer/session-token support reserved for native clients; notification channel abstraction ready for a `push` adapter.
+   - **Later work to activate mobile:** PWA service worker/offline caching/install prompt/push; native Expo app as a separate project consuming `/api/v1`; device registration and push adapter (Expo/FCM/APNs); deep links, biometric/secure storage, mobile QA, app store release; API versioning/compatibility tests.
+   - **Why now:** if business logic lives only in web server actions and auth is cookie-only, adding a native app later becomes a rewrite. Clean service boundaries, a versioned API, and token-capable auth keep mobile additive.
+3. **More UI languages** — `next-intl` catalogs from day one; adding a locale is additive (see §6.6).
+4. **Other sports** — sport-agnostic facilities/resources/programs from day one; new sports and facility types are additive (see §6.6).
+5. **Online store** — new commerce module reusing invoices, Wompi adapter, notifications, storage, RBAC, audit (see §6.6).
+6. **Other candidates** (not yet confirmed): tournament brackets, SMS/WhatsApp template management UI, CSV import from legacy systems.
 
 ## 10. Assumptions and open questions
 
@@ -358,12 +378,13 @@ These were not explicitly answered during brainstorming; reasonable defaults are
 8. **Hosting provider:** cloud PaaS + managed PostgreSQL provider to be selected in Phase 0; architecture stays portable via Docker.
 9. **Provider accounts:** Wompi merchant account, email sender domain, WhatsApp Business account with approved templates, and SMS sender credentials are prerequisites for their integration phases; the app works without them until enabled.
 10. **Calendar slot granularity:** configurable (e.g., 30/60-minute increments) with a default of 60 minutes.
+11. **Mobile roadmap details:** v1 includes responsive mobile web and PWA basics; the native client technology (proposed Expo/React Native) and exactly which member/staff features ship first will be confirmed before mobile work starts.
 
 ## 11. High-level delivery phases
 
 Detailed tasks, files, and acceptance criteria live in `docs/IMPLEMENTATION_PLAN.md`.
 
-1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, tenant-ready organizations/`organization_id` foundation, i18n scaffolding, auth/org-context/RBAC foundation, app shell, settings.
+1. **Phase 0 — Foundation:** project scaffold, tooling, CI, database, tenant-ready organizations/`organization_id` foundation, i18n scaffolding, auth/org-context/RBAC foundation, versioned `/api/v1` conventions, mobile-first app shell + PWA baseline, settings.
 2. **Phase 1 — Members & accounts:** staff-created members, invitations, guardians, staff/coach accounts, member portal shell.
 3. **Phase 2 — Memberships & manual billing:** plans, subscriptions, charges/invoices, discounts, cash/cash-transfer payments, receipts.
 4. **Phase 3 — Classes, calendar & bookings:** facilities (courts), programs, sessions, enrollments, private lessons, court reservations, rules, waitlist, staff overrides, calendar UI.
