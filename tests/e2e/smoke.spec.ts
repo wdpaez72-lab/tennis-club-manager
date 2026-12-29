@@ -96,7 +96,10 @@ test.describe('Phase 0 smoke', () => {
     await expect(page.getByText(/^Hoy es /).first()).toBeVisible();
     await expect(page.getByText('Tu club', { exact: true })).toBeVisible();
     await expect(page.getByText('Tus roles', { exact: true })).toBeVisible();
-    await expect(page.getByText('Base técnica lista', { exact: true })).toBeVisible();
+    await expect(page.getByText('Acciones rápidas', { exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Resumen financiero', exact: true }),
+    ).toBeVisible();
 
     const visibleNav = page.locator('nav[aria-label="Navegación principal"]:visible');
     await expect(visibleNav.getByRole('link', { name: 'Panel' })).toBeVisible();

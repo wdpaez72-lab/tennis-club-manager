@@ -9,6 +9,7 @@ const TRUNCATE_ORDER = [
   'jobs',
   'payment_webhook_events',
   'wompi_transactions',
+  'expenses',
   'attachments',
   'attendance_records',
   'waitlist_entries',

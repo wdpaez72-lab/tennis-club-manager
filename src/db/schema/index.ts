@@ -7,4 +7,5 @@ export * from './memberships';
 export * from './finance';
 export * from './wompi';
 export * from './scheduling';
+export * from './expenses';
 export * from './platform';

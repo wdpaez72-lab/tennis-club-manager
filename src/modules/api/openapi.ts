@@ -29,6 +29,10 @@ export const openApiDocument = {
       description:
         'Instalaciones, programas, sesiones, inscripciones, lista de espera, reservas y calendario',
     },
+    {
+      name: 'Finanzas',
+      description: 'Gastos del club, reportes financieros, exportaciones y panel por rol',
+    },
   ],
   paths: {
     '/api/health': {
@@ -2556,6 +2560,389 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/expenses': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'listExpenses',
+        summary: 'Lista gastos del club con filtros y paginación (expenses:view)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+          {
+            name: 'category',
+            in: 'query',
+            schema: {
+              type: 'string',
+              enum: [
+                'facilities',
+                'maintenance',
+                'utilities',
+                'equipment',
+                'coaching',
+                'marketing',
+                'administration',
+                'events',
+                'other',
+              ],
+            },
+          },
+          {
+            name: 'paymentMethod',
+            in: 'query',
+            schema: { type: 'string', enum: ['cash', 'bank_transfer', 'card', 'other'] },
+          },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ExpenseListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Finanzas'],
+        operationId: 'createExpense',
+        summary: 'Registra un gasto del club (expenses:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ExpenseResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/expenses/{id}': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getExpense',
+        summary: 'Detalle de un gasto (expenses:view)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ExpenseResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Finanzas'],
+        operationId: 'updateExpense',
+        summary: 'Actualiza un gasto (expenses:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ExpenseInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ExpenseResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Finanzas'],
+        operationId: 'deleteExpense',
+        summary: 'Elimina un gasto y su comprobante (expenses:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ExpenseDeleteResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/summary': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getFinancialSummary',
+        summary:
+          'Resumen financiero: facturado, recaudado, gastos, flujo neto y cartera (reports:view)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ReportSummaryResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/income': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getIncomeReport',
+        summary: 'Ingresos por período, tipo de cargo y método de pago (finanzas o administración)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+          {
+            name: 'groupBy',
+            in: 'query',
+            schema: { type: 'string', enum: ['day', 'week', 'month'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ReportIncomeResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/receivables': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getReceivablesReport',
+        summary: 'Cartera pendiente con tramos de antigüedad (finanzas o administración)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [{ name: 'asOf', in: 'query', schema: { type: 'string', format: 'date' } }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ReportReceivablesResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/expenses': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getExpensesReport',
+        summary: 'Gastos por categoría, método de pago y período (finanzas o administración)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+          {
+            name: 'groupBy',
+            in: 'query',
+            schema: { type: 'string', enum: ['day', 'week', 'month'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/ReportExpensesResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/export': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'exportReportCsv',
+        summary:
+          'Exporta facturas, pagos, gastos o cartera en CSV UTF-8 (finanzas o administración)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'type',
+            in: 'query',
+            required: true,
+            schema: { type: 'string', enum: ['invoices', 'payments', 'expenses', 'receivables'] },
+          },
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'asOf', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: {
+          '200': {
+            description: 'Archivo CSV con BOM UTF-8',
+            content: { 'text/csv': { schema: { type: 'string' } } },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/reports/summary.pdf': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'exportSummaryPdf',
+        summary: 'Reporte financiero resumido en PDF (finanzas o administración)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: {
+          '200': {
+            description: 'Documento PDF',
+            content: { 'application/pdf': { schema: { type: 'string', format: 'binary' } } },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/dashboard': {
+      get: {
+        tags: ['Finanzas'],
+        operationId: 'getDashboard',
+        summary: 'Resumen del panel adaptado a los roles y permisos del usuario',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DashboardResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -4426,6 +4813,109 @@ export const openApiDocument = {
             },
           },
         },
+      },
+      Expense: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          organizationId: { type: 'string', format: 'uuid' },
+          category: { type: 'string' },
+          vendor: { type: 'string' },
+          description: { type: 'string' },
+          amountCents: { type: 'integer' },
+          currency: { type: 'string' },
+          expenseDate: { type: 'string', format: 'date' },
+          paymentMethod: { type: 'string' },
+          reference: { type: ['string', 'null'] },
+          notes: { type: ['string', 'null'] },
+          attachmentId: { type: ['string', 'null'], format: 'uuid' },
+          attachmentFileName: { type: ['string', 'null'] },
+          createdByName: { type: ['string', 'null'] },
+          createdByUserId: { type: ['string', 'null'] },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      ExpenseInput: {
+        type: 'object',
+        required: ['vendor', 'description', 'amountCents', 'expenseDate'],
+        properties: {
+          category: {
+            type: 'string',
+            enum: [
+              'facilities',
+              'maintenance',
+              'utilities',
+              'equipment',
+              'coaching',
+              'marketing',
+              'administration',
+              'events',
+              'other',
+            ],
+          },
+          vendor: { type: 'string', maxLength: 120 },
+          description: { type: 'string', maxLength: 300 },
+          amountCents: { type: 'integer', minimum: 1 },
+          expenseDate: { type: 'string', format: 'date' },
+          paymentMethod: { type: 'string', enum: ['cash', 'bank_transfer', 'card', 'other'] },
+          reference: { type: ['string', 'null'], maxLength: 120 },
+          notes: { type: ['string', 'null'], maxLength: 600 },
+          attachmentId: { type: ['string', 'null'], format: 'uuid' },
+        },
+      },
+      ExpenseResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: { expense: { $ref: '#/components/schemas/Expense' } },
+          },
+        },
+      },
+      ExpenseListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: { type: 'array', items: { $ref: '#/components/schemas/Expense' } },
+            },
+          },
+          meta: { type: 'object' },
+        },
+      },
+      ExpenseDeleteResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              deleted: { type: 'boolean' },
+              expenseId: { type: 'string', format: 'uuid' },
+            },
+          },
+        },
+      },
+      ReportSummaryResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { summary: { type: 'object' } } } },
+      },
+      ReportIncomeResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { report: { type: 'object' } } } },
+      },
+      ReportReceivablesResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { report: { type: 'object' } } } },
+      },
+      ReportExpensesResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { report: { type: 'object' } } } },
+      },
+      DashboardResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { dashboard: { type: 'object' } } } },
       },
     },
   },

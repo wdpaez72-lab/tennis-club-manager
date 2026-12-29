@@ -36,6 +36,13 @@
       "when": 1798568610707,
       "tag": "0004_wompi_online_payments",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798571627503,
+      "tag": "0005_expenses_reports",
+      "breakpoints": true
     }
   ]
 }

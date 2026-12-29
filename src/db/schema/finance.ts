@@ -126,6 +126,7 @@ export const invoices = pgTable(
     index('invoices_org_member_status_idx').on(table.organizationId, table.memberId, table.status),
     index('invoices_org_status_due_idx').on(table.organizationId, table.status, table.dueDate),
     index('invoices_org_issue_date_idx').on(table.organizationId, table.issueDate),
+    index('invoices_org_status_issue_idx').on(table.organizationId, table.status, table.issueDate),
     check(
       'invoices_totals_non_negative',
       sql`${table.subtotalCents} >= 0 and ${table.discountCents} >= 0 and ${table.totalCents} >= 0 and ${table.balanceCents} >= 0`,
@@ -223,6 +224,7 @@ export const payments = pgTable(
     index('payments_org_member_status_idx').on(table.organizationId, table.memberId, table.status),
     index('payments_org_status_idx').on(table.organizationId, table.status),
     index('payments_org_invoice_idx').on(table.organizationId, table.invoiceId),
+    index('payments_org_paid_at_idx').on(table.organizationId, table.paidAt),
     check('payments_amount_positive', sql`${table.amountCents} > 0`),
   ],
 );

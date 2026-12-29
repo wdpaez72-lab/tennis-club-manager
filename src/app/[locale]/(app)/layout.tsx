@@ -80,6 +80,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (hasClubWideMemberScope(ctx) && (has('payments:record') || has('payments:reconcile'))) {
     navItems.push({ href: '/payments', label: navT('payments'), icon: 'payments' });
   }
+  if (hasClubWideMemberScope(ctx) && has('expenses:view')) {
+    navItems.push({ href: '/expenses', label: navT('expenses'), icon: 'expenses' });
+  }
+  if (hasClubWideMemberScope(ctx) && has('reports:view')) {
+    navItems.push({ href: '/reports', label: navT('reports'), icon: 'reports' });
+  }
   if (has('invoices:manage') && hasClubWideMemberScope(ctx)) {
     navItems.push({ href: '/billing', label: navT('billing'), icon: 'billing' });
   }

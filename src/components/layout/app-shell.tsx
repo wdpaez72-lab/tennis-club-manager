@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
+  BarChart3,
   BookOpen,
   Building2,
   CalendarClock,
@@ -17,6 +18,7 @@ import {
   Mail,
   Menu,
   Percent,
+  ReceiptText,
   RefreshCcw,
   Settings,
   UserCog,
@@ -48,6 +50,8 @@ export type ShellNavIcon =
   | 'discounts'
   | 'invoices'
   | 'payments'
+  | 'expenses'
+  | 'reports'
   | 'billing'
   | 'programs'
   | 'classes'
@@ -66,6 +70,8 @@ export type ShellNavHref =
   | '/discounts'
   | '/invoices'
   | '/payments'
+  | '/expenses'
+  | '/reports'
   | '/billing'
   | '/programs'
   | '/classes'
@@ -100,6 +106,8 @@ const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
   discounts: Percent,
   invoices: FileText,
   payments: CreditCard,
+  expenses: ReceiptText,
+  reports: BarChart3,
   billing: RefreshCcw,
   programs: BookOpen,
   classes: GraduationCap,
