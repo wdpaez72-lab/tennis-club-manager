@@ -5,5 +5,6 @@ export * from './storage';
 export * from './members';
 export * from './memberships';
 export * from './finance';
+export * from './wompi';
 export * from './scheduling';
 export * from './platform';

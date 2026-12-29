@@ -13,6 +13,7 @@ import { cancelCharge, createCharge } from './charges';
 import { createInvoice, issueInvoice, voidInvoice } from './invoices';
 import { confirmPayment, recordPayment, voidPayment } from './payments';
 import { runBilling, syncSubscriptionStatuses } from './billing';
+import { resolveWompiMismatch, retryWompiTransaction, startCheckout } from './wompi';
 import { createChargeSchema, createInvoiceSchema, voidPaymentSchema } from './validation';
 
 function detailsToFieldErrors(details: unknown): Record<string, string> | undefined {
@@ -77,6 +78,7 @@ function revalidateFinancePaths(memberId?: string | null): void {
   revalidatePath('/invoices');
   revalidatePath('/payments');
   revalidatePath('/billing');
+  revalidatePath('/payments/wompi');
   revalidatePath('/profile');
   revalidatePath('/dashboard');
   revalidatePath('/plans');
@@ -290,6 +292,63 @@ export async function voidPaymentAction(
     return { status: 'success', message: 'Pago anulado correctamente.' };
   } catch (error) {
     return actionError(error, 'No se pudo anular el pago. Inténtalo de nuevo.');
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Online payments (Wompi)
+// ---------------------------------------------------------------------------
+
+/** Create the hosted checkout session for an invoice and return its URL. */
+export async function startOnlinePaymentAction(
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
+  try {
+    const ctx = await requireOrgContext();
+    const invoiceId = text(formData, 'invoiceId');
+    if (!invoiceId) return { status: 'error', message: 'No se encontró la factura solicitada.' };
+    const { checkoutUrl } = await startCheckout(ctx, invoiceId);
+    return {
+      status: 'success',
+      message: 'Redirigiendo a la pasarela de pago…',
+      redirectUrl: checkoutUrl,
+    };
+  } catch (error) {
+    return actionError(error, 'No se pudo iniciar el pago en línea. Inténtalo de nuevo.');
+  }
+}
+
+export async function retryWompiTransactionAction(
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
+  try {
+    const ctx = await requireOrgContext();
+    const transactionId = text(formData, 'transactionId');
+    await retryWompiTransaction(ctx, transactionId);
+    revalidateFinancePaths(null);
+    return { status: 'success', message: 'Reconciliación ejecutada correctamente.' };
+  } catch (error) {
+    return actionError(error, 'No se pudo conciliar la transacción.');
+  }
+}
+
+export async function resolveWompiMismatchAction(
+  _previousState: FormActionState,
+  formData: FormData,
+): Promise<FormActionState> {
+  try {
+    const ctx = await requireOrgContext();
+    const transactionId = text(formData, 'transactionId');
+    const resolved = await resolveWompiMismatch(ctx, transactionId);
+    revalidateFinancePaths(null);
+    return {
+      status: 'success',
+      message: `Pago aplicado correctamente. Recibo ${resolved.receiptNumber}.`,
+    };
+  } catch (error) {
+    return actionError(error, 'No se pudo aplicar el pago pendiente de revisión.');
   }
 }
 

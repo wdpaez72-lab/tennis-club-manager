@@ -19,6 +19,20 @@ const serverEnvSchema = z.object({
     .transform((value) => value === 'true'),
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET debe tener al menos 32 caracteres'),
   BETTER_AUTH_URL: z.string().url().default('http://localhost:3000'),
+  /** Public application URL used for payment redirect URLs (falls back to BETTER_AUTH_URL). */
+  APP_URL: z.string().url().optional(),
+  /**
+   * Online payment gateway selection: `wompi` uses the Wompi Web Checkout
+   * (requires WOMPI_* keys); `mock` is a local simulated checkout for
+   * development/E2E; unset auto-detects Wompi from its keys or stays disabled.
+   */
+  PAYMENT_GATEWAY: z.enum(['wompi', 'mock']).optional(),
+  WOMPI_PUBLIC_KEY: z.string().min(1).optional(),
+  WOMPI_INTEGRITY_SECRET: z.string().min(1).optional(),
+  WOMPI_EVENTS_SECRET: z.string().min(1).optional(),
+  WOMPI_API_BASE: z.string().url().default('https://production.wompi.co/v1'),
+  WOMPI_CHECKOUT_URL: z.string().url().default('https://checkout.wompi.co/p/'),
+  WOMPI_RECONCILE_AGE_MINUTES: z.coerce.number().int().min(1).default(5),
   DEFAULT_ORGANIZATION_SLUG: z.string().min(1).default('default-club'),
   SEED_ADMIN_NAME: z.string().min(1).default('Administrador del club'),
   SEED_ADMIN_EMAIL: z.string().email().default('admin@tennisclub.local'),
@@ -41,6 +55,21 @@ const serverEnvSchema = z.object({
 });
 
 const serverEnvObjectSchema = serverEnvSchema.superRefine((env, ctx) => {
+  if (env.PAYMENT_GATEWAY === 'wompi') {
+    for (const key of [
+      'WOMPI_PUBLIC_KEY',
+      'WOMPI_INTEGRITY_SECRET',
+      'WOMPI_EVENTS_SECRET',
+    ] as const) {
+      if (!env[key]) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} es obligatoria cuando PAYMENT_GATEWAY=wompi`,
+        });
+      }
+    }
+  }
   if (env.STORAGE_DRIVER !== 's3') return;
   const required = ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
   for (const key of required) {

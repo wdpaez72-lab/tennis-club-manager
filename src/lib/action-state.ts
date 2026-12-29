@@ -10,6 +10,8 @@ export interface FormActionState {
   fieldErrors?: Record<string, string>;
   /** Raw invite URL returned once when an invitation is created, resent or reissued. */
   inviteUrl?: string;
+  /** External URL the client should navigate to (e.g. Wompi hosted checkout). */
+  redirectUrl?: string;
   /** Stable error code (e.g. `INVITATION_EXPIRED`, `LAST_ADMIN`) for branch-specific UI. */
   code?: string;
 }

@@ -2515,6 +2515,47 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/invoices/{id}/checkout': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'startInvoiceCheckout',
+        summary: 'Inicia un pago en línea por el saldo total de la factura (invoices:pay)',
+        description:
+          'Devuelve la URL firmada del checkout de Wompi y registra una transacción en estado created. Si la pasarela no está configurada responde 503.',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '201': {
+            description: 'Checkout creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/CheckoutResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'Factura no encontrada o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'La factura no admite pago en línea',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '503': {
+            description: 'Pasarela de pagos no configurada',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -4370,6 +4411,18 @@ export const openApiDocument = {
                   type: 'object',
                 },
               },
+            },
+          },
+        },
+      },
+      CheckoutResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              checkoutUrl: { type: 'string', format: 'uri' },
+              transaction: { type: 'object' },
             },
           },
         },

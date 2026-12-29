@@ -1,4 +1,5 @@
 import { processBillingJob, processSubscriptionStatusJob } from '@/modules/finance/billing';
+import { processWompiReconcileJob } from '@/modules/finance/wompi';
 import { processWaitlistExpiryJob } from '@/modules/scheduling/enrollments';
 import type { Job } from './service';
 
@@ -150,6 +151,23 @@ export const jobHandlers: Record<string, JobHandler> = {
         organizationId: job.organizationId,
         expired: result.expired,
         offered: result.offered,
+      }),
+    );
+  },
+  /**
+   * Wompi reconciliation: polls the gateway for pending/created transactions
+   * older than WOMPI_RECONCILE_AGE_MINUTES and applies the same idempotent
+   * transition as the webhook (catches missed deliveries).
+   */
+  'wompi.reconcile': async (job) => {
+    const result = await processWompiReconcileJob(job.organizationId);
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'job.wompi.reconcile',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        ...result,
       }),
     );
   },

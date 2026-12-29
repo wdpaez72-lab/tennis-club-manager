@@ -9,7 +9,9 @@ import { formatMoney } from '@/lib/money';
 import { hasClubWideMemberScope } from '@/modules/members/service';
 import { requirePageOrgContext } from '@/modules/organizations/page-context';
 import { getInvoice } from '@/modules/finance/invoices';
+import { isPaymentGatewayConfigured } from '@/modules/finance/gateways';
 import { issueInvoiceAction } from '@/modules/finance/actions';
+import { PayOnlineButton } from '@/components/billing/pay-online-button';
 import { ForbiddenCard } from '@/components/layout/forbidden-card';
 import { NotFoundCard } from '@/components/layout/not-found-card';
 import { ConfirmPaymentButton } from '@/components/billing/payment-actions';
@@ -74,7 +76,13 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
   const canPayOnline = ctx.permissions.includes('invoices:pay');
   const isVoid = invoice.status === 'void';
   const isDraft = invoice.status === 'draft';
-  const showPayOnline = canPayOnline && !isVoid && !isDraft && invoice.status !== 'paid';
+  const payable =
+    canPayOnline &&
+    (invoice.status === 'issued' ||
+      invoice.status === 'partially_paid' ||
+      invoice.status === 'overdue') &&
+    invoice.balanceCents > 0;
+  const gatewayConfigured = payable ? isPaymentGatewayConfigured() : false;
 
   return (
     <div className="min-w-0 space-y-6 lg:space-y-8">
@@ -146,20 +154,26 @@ export default async function InvoiceDetailPage({ params }: { params: Promise<{ 
                 />
               ) : null}
             </div>
-            {showPayOnline ? (
-              <div className="space-y-1.5 pt-1">
-                <button
-                  type="button"
-                  disabled
-                  className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-                >
-                  <Wallet className="size-4" aria-hidden="true" />
-                  {t('payOnline')}
-                </button>
-                <p className="text-xs leading-relaxed text-muted-foreground">
-                  {t('payOnlineSoon')}
-                </p>
-              </div>
+            {payable ? (
+              gatewayConfigured ? (
+                <div className="pt-1">
+                  <PayOnlineButton invoiceId={invoice.id} label={t('payOnline')} />
+                </div>
+              ) : (
+                <div className="space-y-1.5 pt-1">
+                  <button
+                    type="button"
+                    disabled
+                    className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                  >
+                    <Wallet className="size-4" aria-hidden="true" />
+                    {t('payOnline')}
+                  </button>
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t('payOnlineDisabled')}
+                  </p>
+                </div>
+              )
             ) : null}
           </div>
         </header>

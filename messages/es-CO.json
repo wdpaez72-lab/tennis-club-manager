@@ -487,7 +487,8 @@
     "memberLabel": "Miembro",
     "planLabel": "Plan",
     "amountLabel": "Monto",
-    "balanceOwed": "Saldo: {amount}"
+    "balanceOwed": "Saldo: {amount}",
+    "payOnlineFromInvoice": "Puedes pagar una factura pendiente en línea desde el detalle de la factura."
   },
   "Errors": {
     "forbiddenTitle": "Sin permiso para ver esta sección",
@@ -592,7 +593,15 @@
     "perPeriodMonthly": "por mes",
     "perPeriodAnnual": "por año",
     "systemUser": "Sistema",
-    "backToDashboard": "Volver al panel"
+    "backToDashboard": "Volver al panel",
+    "wompiStatus": {
+      "created": "Iniciada",
+      "pending": "Pendiente",
+      "approved": "Aprobada",
+      "declined": "Rechazada",
+      "voided": "Anulada",
+      "error": "Error"
+    }
   },
   "Plans": {
     "metaTitle": "Planes de membresía",
@@ -909,7 +918,8 @@
       "transferSuccess": "Transferencia registrada. Queda pendiente de confirmación por finanzas."
     },
     "notFoundTitle": "Factura no encontrada",
-    "notFoundDescription": "La factura solicitada no existe o no tienes acceso a ella."
+    "notFoundDescription": "La factura solicitada no existe o no tienes acceso a ella.",
+    "payOnlineDisabled": "El pago en línea no está disponible en este momento. Puedes pagar en la recepción del club."
   },
   "Payments": {
     "metaTitle": "Pagos",
@@ -958,7 +968,8 @@
     "resultsCount": "{total, plural, one {# pago} other {# pagos}}",
     "pageInfo": "Página {page} de {pages}",
     "previousPage": "Anterior",
-    "nextPage": "Siguiente"
+    "nextPage": "Siguiente",
+    "wompiLink": "Pagos en línea (Wompi)"
   },
   "BillingPage": {
     "metaTitle": "Cobranza",
@@ -1568,5 +1579,92 @@
     "declinedSuccess": "Oferta rechazada.",
     "waitlistSuccess": "Te uniste a la lista de espera.",
     "leftSuccess": "Saliste de la lista de espera."
+  },
+  "Wompi": {
+    "payOnline": "Pagar en línea",
+    "redirecting": "Redirigiendo a la pasarela de pago…",
+    "continueToGateway": "Continuar al pago",
+    "gatewayDisabled": "El pago en línea no está disponible en este momento. Puedes pagar en la recepción del club."
+  },
+  "WompiResult": {
+    "metaTitle": "Resultado del pago",
+    "title": "Resultado del pago",
+    "approvedTitle": "Pago aprobado",
+    "approvedDescription": "Recibimos tu pago y la factura quedó pagada. Ya puedes descargar tu recibo.",
+    "pendingTitle": "Pago pendiente",
+    "pendingDescription": "Estamos confirmando tu pago con la pasarela. Esta página se actualizará cuando se confirme.",
+    "declinedTitle": "Pago rechazado",
+    "declinedDescription": "La pasarela rechazó el pago. No se aplicó ningún cobro a la factura; puedes intentarlo de nuevo.",
+    "voidedTitle": "Pago anulado",
+    "voidedDescription": "La transacción fue anulada en la pasarela. Puedes intentarlo de nuevo desde la factura.",
+    "errorTitle": "Error en el pago",
+    "errorDescription": "Ocurrió un error al procesar el pago. Puedes intentarlo de nuevo desde la factura.",
+    "notFoundTitle": "Pago no encontrado",
+    "notFoundDescription": "No encontramos la transacción solicitada o no tienes acceso a ella.",
+    "referenceLabel": "Referencia",
+    "amountLabel": "Monto",
+    "statusLabel": "Estado",
+    "invoiceLabel": "Factura",
+    "receiptLabel": "Recibo",
+    "viewInvoice": "Volver a la factura",
+    "viewInvoices": "Ver mis facturas",
+    "viewReceipt": "Ver recibo",
+    "pdf": "PDF",
+    "refresh": "Actualizar estado",
+    "gatewayDisabledNote": "El pago en línea no está disponible en este momento.",
+    "noReferenceTitle": "Enlace de pago incompleto",
+    "noReferenceDescription": "No se indicó la referencia del pago. Vuelve a la factura e inicia el pago nuevamente."
+  },
+  "WompiStaff": {
+    "metaTitle": "Pagos en línea",
+    "title": "Pagos en línea (Wompi)",
+    "subtitle": "Transacciones de pago en línea, conciliación de webhooks y revisión de pagos aprobados que no se aplicaron automáticamente.",
+    "backToPayments": "Volver a pagos",
+    "gatewayLabel": "Pasarela",
+    "gatewayWompi": "Wompi",
+    "gatewayMock": "Simulación local (mock)",
+    "gatewayDisabled": "No configurada",
+    "disabledNotice": "La pasarela de pagos no está configurada. Los miembros no verán el pago en línea; puedes seguir registrando pagos manuales.",
+    "statusFilter": "Estado",
+    "allStatuses": "Todos los estados",
+    "filterSubmit": "Filtrar",
+    "clearFilters": "Limpiar filtros",
+    "emptyTitle": "No hay transacciones en línea",
+    "emptyDescription": "Las transacciones aparecerán cuando los miembros inicien un pago en línea.",
+    "columns": {
+      "reference": "Referencia",
+      "invoice": "Factura",
+      "member": "Miembro",
+      "amount": "Monto",
+      "status": "Estado",
+      "gatewayId": "ID Wompi",
+      "createdAt": "Creada",
+      "processedAt": "Procesada",
+      "message": "Mensaje",
+      "actions": "Acciones"
+    },
+    "retry": "Reconciliar",
+    "retrying": "Conciliando…",
+    "resolve": "Resolver y aplicar pago",
+    "resolving": "Aplicando…",
+    "viewReceipt": "Ver recibo",
+    "pdf": "PDF",
+    "disabledAction": "La pasarela no está configurada.",
+    "needsReview": "Requiere revisión",
+    "eventsTitle": "Eventos de webhook recientes",
+    "eventsDescription": "Entregas recibidas de la pasarela y su resultado de procesamiento.",
+    "noEvents": "Aún no se han recibido eventos.",
+    "eventColumns": {
+      "receivedAt": "Recibido",
+      "provider": "Proveedor",
+      "eventId": "ID de evento",
+      "signature": "Firma",
+      "result": "Resultado"
+    },
+    "signatureValid": "Válida",
+    "signatureInvalid": "Inválida",
+    "pageInfo": "Página {page} de {pages}",
+    "previousPage": "Anterior",
+    "nextPage": "Siguiente"
   }
 }

@@ -379,9 +379,9 @@ test.describe('Phase 2 memberships, billing and payments', () => {
     await expect(memberPage.locator('main')).toContainText(planName);
     await expect(memberPage.getByText('Mis facturas', { exact: true })).toBeVisible();
     await expect(memberPage.locator('main')).toContainText(invoiceNumber);
-    const payOnline = memberPage.getByRole('button', { name: 'Pagar en línea' });
-    await expect(payOnline).toBeVisible();
-    await expect(payOnline).toBeDisabled();
+    await expect(
+      memberPage.getByText('Puedes pagar una factura pendiente en línea', { exact: false }),
+    ).toBeVisible();
     await expectNoHorizontalOverflow(memberPage);
 
     await memberPage.goto('/invoices');

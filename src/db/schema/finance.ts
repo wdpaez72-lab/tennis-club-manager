@@ -202,7 +202,10 @@ export const payments = pgTable(
     }),
     paidAt: timestamp('paid_at', { withTimezone: true }),
     notes: text('notes'),
+    /** `manual` for cash/bank transfers recorded by staff; `wompi` for online gateway payments. */
+    gateway: text('gateway').notNull().default('manual'),
     gatewayTransactionId: text('gateway_transaction_id'),
+    checkoutReference: text('checkout_reference'),
     voidReason: text('void_reason'),
     voidedAt: timestamp('voided_at', { withTimezone: true }),
     voidedByUserId: text('voided_by_user_id').references(() => users.id, {
@@ -213,6 +216,10 @@ export const payments = pgTable(
   },
   (table) => [
     uniqueIndex('payments_org_receipt_number_unique').on(table.organizationId, table.receiptNumber),
+    uniqueIndex('payments_org_gateway_tx_unique').on(
+      table.organizationId,
+      table.gatewayTransactionId,
+    ),
     index('payments_org_member_status_idx').on(table.organizationId, table.memberId, table.status),
     index('payments_org_status_idx').on(table.organizationId, table.status),
     index('payments_org_invoice_idx').on(table.organizationId, table.invoiceId),

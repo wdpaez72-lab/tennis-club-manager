@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { FileDown, ReceiptText } from 'lucide-react';
+import { FileDown, ReceiptText, Wallet } from 'lucide-react';
 import { Link } from '@/i18n/navigation';
 import { ForbiddenError } from '@/lib/errors';
 import { formatDateTimeInTimeZone } from '@/lib/dates';
@@ -93,13 +93,24 @@ export default async function PaymentsPage({
 
   return (
     <div className="min-w-0 space-y-6 lg:space-y-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
-          {clubWide ? t('title') : t('titleOwn')}
-        </h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {clubWide ? t('subtitle') : t('subtitleOwn')}
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+            {clubWide ? t('title') : t('titleOwn')}
+          </h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {clubWide ? t('subtitle') : t('subtitleOwn')}
+          </p>
+        </div>
+        {canReconcile ? (
+          <Link
+            href="/payments/wompi"
+            className={buttonVariants({ variant: 'outline', className: 'w-fit shrink-0' })}
+          >
+            <Wallet className="size-4" aria-hidden="true" />
+            {t('wompiLink')}
+          </Link>
+        ) : null}
       </header>
 
       <Card className="min-w-0">

@@ -44,5 +44,15 @@ export default defineConfig({
     url: `${baseURL}/api/health`,
     reuseExistingServer: !isCI,
     timeout: 120_000,
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+      ),
+      // E2E uses the local simulated Wompi checkout (no external network).
+      PAYMENT_GATEWAY: process.env.PAYMENT_GATEWAY ?? 'mock',
+      APP_URL: process.env.APP_URL ?? baseURL,
+    },
   },
 });

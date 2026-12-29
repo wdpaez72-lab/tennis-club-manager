@@ -18,7 +18,6 @@ import {
   PaymentStatusBadge,
   SubscriptionStatusBadge,
 } from '@/components/billing/status-badges';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -342,17 +341,16 @@ export default async function ProfilePage() {
                   ))}
                 </ul>
                 <div className="space-y-1.5">
-                  <button
-                    type="button"
-                    disabled
-                    className={buttonVariants({ variant: 'secondary', size: 'sm' })}
+                  <p className="text-xs leading-relaxed text-muted-foreground">
+                    {t('payOnlineFromInvoice')}
+                  </p>
+                  <Link
+                    href="/invoices"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
                   >
                     <CreditCard className="size-4" aria-hidden="true" />
-                    {t('payOnline')}
-                  </button>
-                  <p className="text-xs leading-relaxed text-muted-foreground">
-                    {t('payOnlineSoon')}
-                  </p>
+                    {t('viewAll')}
+                  </Link>
                 </div>
               </CardContent>
             </Card>
@@ -468,10 +466,6 @@ export default async function ProfilePage() {
               </CardContent>
             </Card>
           </div>
-
-          <Alert>
-            <AlertDescription>{t('payOnlineSoon')}</AlertDescription>
-          </Alert>
         </>
       ) : null}
     </div>
