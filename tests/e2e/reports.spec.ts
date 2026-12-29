@@ -42,6 +42,17 @@ async function navigateViaMenu(page: Page, testInfo: TestInfo, label: string): P
   }
 }
 
+/**
+ * Parse a Colombian peso display ("$ 190.000,00" or "$ 190.000" depending on the
+ * ICU/CLDR data shipped with the runtime) into integer minor units (centavos).
+ */
+function parseCopDisplay(text: string): number {
+  const cleaned = text.replace(/[^\d.,-]/g, '').trim();
+  if (!cleaned) return 0;
+  const major = Number.parseFloat(cleaned.replace(/\./g, '').replace(',', '.'));
+  return Number.isFinite(major) ? Math.round(major * 100) : 0;
+}
+
 /** Read the { count, cents } of a category/method row in the expenses report tables. */
 async function readExpenseReportRow(
   page: Page,
@@ -52,8 +63,7 @@ async function readExpenseReportRow(
   if ((await rows.count()) === 0) return { count: 0, cents: 0 };
   const cells = await rows.first().locator('td').allInnerTexts();
   const count = Number.parseInt(cells[1] ?? '0', 10) || 0;
-  const digits = (cells[2] ?? '').replace(/\D/g, '');
-  return { count, cents: digits ? Number.parseInt(digits, 10) : 0 };
+  return { count, cents: parseCopDisplay(cells[2] ?? '') };
 }
 
 async function newProjectContext(browser: Browser, testInfo: TestInfo) {
@@ -147,7 +157,7 @@ test.describe('Phase 5 expenses, reports & dashboard', () => {
     const expenseCard = page.locator('main li').filter({ hasText: vendor }).first();
     await expect(expenseCard).toBeVisible();
     await expect(expenseCard).toContainText(description);
-    await expect(expenseCard).toContainText(/45\.000,00/);
+    await expect(expenseCard).toContainText(/45\.000(?:,00)?/);
     await expect(expenseCard).toContainText('Mantenimiento');
     await expect(expenseCard).toContainText('Transferencia bancaria');
     await expect(expenseCard).toContainText(runId);
@@ -171,7 +181,7 @@ test.describe('Phase 5 expenses, reports & dashboard', () => {
 
     await navigateViaMenu(page, testInfo, 'Gastos');
     const editedCard = page.locator('main li').filter({ hasText: vendor }).first();
-    await expect(editedCard).toContainText(/50\.000,00/);
+    await expect(editedCard).toContainText(/50\.000(?:,00)?/);
     await expect(editedCard.getByRole('link', { name: 'Ver comprobante' })).toBeVisible();
 
     // 4. Reports page: month-to-date default includes the new expense by category.
