@@ -63,6 +63,8 @@ export const organizationSettings = pgTable('organization_settings', {
   bookingHorizonDays: integer('booking_horizon_days').notNull().default(14),
   cancellationWindowHours: integer('cancellation_window_hours').notNull().default(24),
   waitlistOfferExpiryHours: integer('waitlist_offer_expiry_hours').notNull().default(24),
+  /** Default booking slot length in minutes (used by the booking pickers). */
+  slotMinutes: integer('slot_minutes').notNull().default(60),
   gracePeriodDays: integer('grace_period_days').notNull().default(5),
   notificationChannels: jsonb('notification_channels')
     .$type<NotificationChannels>()

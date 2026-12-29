@@ -1,4 +1,5 @@
 import { processBillingJob, processSubscriptionStatusJob } from '@/modules/finance/billing';
+import { processWaitlistExpiryJob } from '@/modules/scheduling/enrollments';
 import type { Job } from './service';
 
 export interface JobHandlerContext {
@@ -132,6 +133,85 @@ export const jobHandlers: Record<string, JobHandler> = {
         receiptNumber: payload.receiptNumber,
         amountCents: payload.amountCents,
         template: payload.template ?? 'payment_receipt',
+      }),
+    );
+  },
+  /**
+   * Expire overdue waitlist offers and promote the next waiting entry. Safe to
+   * run every few minutes: already-expired offers are skipped idempotently.
+   */
+  'waitlist.expire_offers': async (job) => {
+    const result = await processWaitlistExpiryJob(job.organizationId);
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'job.waitlist.expire_offers',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        expired: result.expired,
+        offered: result.offered,
+      }),
+    );
+  },
+  /** Phase 3 scheduling notification outbox stubs (transport/templates arrive in Phase 6). */
+  'notification.enrollment_confirmed': async (job) => {
+    const payload = (job.payload ?? {}) as Record<string, unknown>;
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'notification.enrollment_confirmed.pending_transport',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        enrollmentId: payload.enrollmentId,
+        memberId: payload.memberId,
+        programId: payload.programId,
+        template: payload.template ?? 'enrollment_confirmed',
+      }),
+    );
+  },
+  'notification.waitlist_offer': async (job) => {
+    const payload = (job.payload ?? {}) as Record<string, unknown>;
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'notification.waitlist_offer.pending_transport',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        entryId: payload.entryId,
+        memberId: payload.memberId,
+        programId: payload.programId,
+        expiresAt: payload.expiresAt,
+        template: payload.template ?? 'waitlist_offer',
+      }),
+    );
+  },
+  'notification.booking_confirmed': async (job) => {
+    const payload = (job.payload ?? {}) as Record<string, unknown>;
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'notification.booking_confirmed.pending_transport',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        bookingId: payload.bookingId,
+        memberId: payload.memberId,
+        kind: payload.kind,
+        template: payload.template ?? 'booking_confirmed',
+      }),
+    );
+  },
+  'notification.booking_cancelled': async (job) => {
+    const payload = (job.payload ?? {}) as Record<string, unknown>;
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'notification.booking_cancelled.pending_transport',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        bookingId: payload.bookingId,
+        memberId: payload.memberId,
+        late: payload.late,
+        template: payload.template ?? 'booking_cancelled',
       }),
     );
   },

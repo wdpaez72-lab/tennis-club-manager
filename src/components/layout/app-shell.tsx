@@ -3,9 +3,14 @@
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
+  BookOpen,
+  Building2,
+  CalendarClock,
+  CalendarDays,
   CircleUserRound,
   CreditCard,
   FileText,
+  GraduationCap,
   Layers,
   LayoutDashboard,
   LogOut,
@@ -44,6 +49,11 @@ export type ShellNavIcon =
   | 'invoices'
   | 'payments'
   | 'billing'
+  | 'programs'
+  | 'classes'
+  | 'calendar'
+  | 'bookings'
+  | 'facilities'
   | 'profile'
   | 'settings';
 
@@ -57,6 +67,11 @@ export type ShellNavHref =
   | '/invoices'
   | '/payments'
   | '/billing'
+  | '/programs'
+  | '/classes'
+  | '/calendar'
+  | '/bookings'
+  | '/facilities'
   | '/profile'
   | '/settings';
 
@@ -86,6 +101,11 @@ const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
   invoices: FileText,
   payments: CreditCard,
   billing: RefreshCcw,
+  programs: BookOpen,
+  classes: GraduationCap,
+  calendar: CalendarDays,
+  bookings: CalendarClock,
+  facilities: Building2,
   profile: UserRound,
   settings: Settings,
 };

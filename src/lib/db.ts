@@ -61,6 +61,16 @@ export function isUniqueViolation(error: unknown): boolean {
   return getPgErrorCode(error) === '23505';
 }
 
+/** True for PostgreSQL exclusion-constraint violations (`23P01`, e.g. overlapping resource blocks). */
+export function isExclusionViolation(error: unknown): boolean {
+  return getPgErrorCode(error) === '23P01';
+}
+
+/** True for foreign-key violations (`23503`). */
+export function isForeignKeyViolation(error: unknown): boolean {
+  return getPgErrorCode(error) === '23503';
+}
+
 /** Run a callback inside a database transaction. */
 export async function withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return getDb().transaction(fn);

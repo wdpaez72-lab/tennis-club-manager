@@ -292,6 +292,35 @@ export async function runBillingCore(
         }
       }
 
+      // Also invoice members without a due subscription when they have open
+      // charges due (e.g. class tuition or booking fees created by Phase 3).
+      const chargeMembers = await tx
+        .select({
+          memberId: charges.memberId,
+          firstName: members.firstName,
+          lastName: members.lastName,
+        })
+        .from(charges)
+        .innerJoin(
+          members,
+          and(eq(members.id, charges.memberId), eq(members.organizationId, charges.organizationId)),
+        )
+        .where(
+          and(
+            eq(charges.organizationId, actor.organizationId),
+            eq(charges.status, 'open'),
+            lte(charges.dueDate, asOfDate),
+          ),
+        )
+        .groupBy(charges.memberId, members.firstName, members.lastName);
+      for (const row of chargeMembers) {
+        if (pendingByMember.has(row.memberId)) continue;
+        pendingByMember.set(row.memberId, {
+          memberName: `${row.firstName} ${row.lastName}`.trim(),
+          charges: [],
+        });
+      }
+
       let invoicesCreatedCount = 0;
       let totalBilledCents = 0;
 
@@ -491,8 +520,6 @@ export async function getBillingPreview(
 
   const subscriptionsPreview: BillingPreviewSubscription[] = [];
   let estimatedTotalCents = 0;
-  let openChargesDueCount = 0;
-  const memberIds = new Set<string>();
 
   for (const row of rows) {
     const { subscription, plan } = row;
@@ -508,7 +535,6 @@ export async function getBillingPreview(
     const perPeriod = calculateDiscountsMinor(plan.priceCents, rules).netAmountCents;
     const estimatedCents = willExpire ? 0 : perPeriod * periods.length;
     estimatedTotalCents += estimatedCents;
-    if (!willExpire) memberIds.add(subscription.memberId);
     subscriptionsPreview.push({
       subscriptionId: subscription.id,
       memberId: subscription.memberId,
@@ -523,20 +549,17 @@ export async function getBillingPreview(
     });
   }
 
-  if (memberIds.size > 0) {
-    const [chargesRow] = await executor
-      .select({ value: sql<string>`count(*)` })
-      .from(charges)
-      .where(
-        and(
-          eq(charges.organizationId, ctx.organizationId),
-          eq(charges.status, 'open'),
-          lte(charges.dueDate, asOfDate),
-          inArray(charges.memberId, [...memberIds]),
-        ),
-      );
-    openChargesDueCount = Number(chargesRow?.value ?? 0);
-  }
+  const [chargesRow] = await executor
+    .select({ value: sql<string>`count(*)` })
+    .from(charges)
+    .where(
+      and(
+        eq(charges.organizationId, ctx.organizationId),
+        eq(charges.status, 'open'),
+        lte(charges.dueDate, asOfDate),
+      ),
+    );
+  const openChargesDueCount = Number(chargesRow?.value ?? 0);
 
   const [overdueRow] = await executor
     .select({ value: sql<string>`count(*)` })

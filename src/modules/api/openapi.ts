@@ -24,6 +24,11 @@ export const openApiDocument = {
     { name: 'Usuarios', description: 'Usuarios del club y asignación de roles' },
     { name: 'Membresías', description: 'Planes, suscripciones y descuentos del club' },
     { name: 'Facturación', description: 'Cargos, facturas, pagos y estados de cuenta' },
+    {
+      name: 'Agenda',
+      description:
+        'Instalaciones, programas, sesiones, inscripciones, lista de espera, reservas y calendario',
+    },
   ],
   paths: {
     '/api/health': {
@@ -1705,6 +1710,811 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/facilities': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listFacilities',
+        summary: 'Lista instalaciones (miembros solo activas)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['active', 'archived', 'all'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/FacilityListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'createFacility',
+        summary: 'Crea una instalación (bookings:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/FacilityInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/FacilityResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/facilities/{id}': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'getFacility',
+        summary: 'Detalle de una instalación',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/FacilityResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Agenda'],
+        operationId: 'updateFacility',
+        summary: 'Actualiza una instalación (bookings:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/FacilityInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/FacilityResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Agenda'],
+        operationId: 'archiveFacility',
+        summary: 'Archiva una instalación',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/FacilityResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/programs': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listPrograms',
+        summary: 'Lista programas (staff o los del entrenador)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          { name: 'kind', in: 'query', schema: { type: 'string' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ProgramListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'createProgram',
+        summary: 'Crea un programa y materializa sus sesiones (classes:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ProgramInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ProgramResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/programs/{id}': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'getProgram',
+        summary: 'Detalle de un programa',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ProgramResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Agenda'],
+        operationId: 'updateProgram',
+        summary: 'Actualiza un programa (classes:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/ProgramInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ProgramResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Agenda'],
+        operationId: 'archiveProgram',
+        summary: 'Archiva un programa',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ProgramResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/programs/{id}/sessions': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listProgramSessions',
+        summary: 'Sesiones materializadas del programa',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SessionListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/programs/{id}/enrollments': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listProgramEnrollments',
+        summary: 'Roster activo del programa',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/EnrollmentListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'enrollMember',
+        summary: 'Inscribe un miembro (enrollments:manage o alcance propio)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/EnrollInput' } } },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/EnrollmentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Cupo lleno o conflicto de horario',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/programs/{id}/waitlist': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listProgramWaitlist',
+        summary: 'Lista de espera ordenada del programa',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/WaitlistListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'joinWaitlist',
+        summary: 'Únete a la lista de espera de un programa lleno',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/WaitlistJoinInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/WaitlistEntryResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Programa con cupos o solicitud duplicada',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/enrollments/{id}/cancel': {
+      post: {
+        tags: ['Agenda'],
+        operationId: 'cancelEnrollment',
+        summary: 'Cancela una inscripción y libera el cupo',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/CancelInput' } } },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/EnrollmentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/waitlist-entries/{id}/accept': {
+      post: {
+        tags: ['Agenda'],
+        operationId: 'acceptWaitlistOffer',
+        summary: 'Acepta una oferta de cupo y crea la inscripción',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/EnrollmentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Oferta vencida o conflicto',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/waitlist-entries/{id}/cancel': {
+      post: {
+        tags: ['Agenda'],
+        operationId: 'cancelWaitlistEntry',
+        summary: 'Sale de la lista de espera o rechaza una oferta',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/WaitlistEntryResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/bookings': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listBookings',
+        summary: 'Lista reservas dentro del alcance del usuario',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'facilityId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+          { name: 'pageSize', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100 } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BookingListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'createBooking',
+        summary: 'Reserva una cancha o clase privada (bookings:self o book_for_members)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/BookingInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BookingResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '409': {
+            description: 'Conflicto de horario o regla de horizonte',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/bookings/{id}': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'getBooking',
+        summary: 'Detalle de una reserva',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BookingResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/bookings/{id}/cancel': {
+      post: {
+        tags: ['Agenda'],
+        operationId: 'cancelBooking',
+        summary: 'Cancela una reserva y libera la ocupación',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/CancelInput' } } },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BookingResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/staff-blocks': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listStaffBlocks',
+        summary: 'Lista bloqueos de instalaciones y entrenadores',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/StaffBlockListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'createStaffBlock',
+        summary: 'Bloquea una instalación o entrenador (bookings:block)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/StaffBlockInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/StaffBlockResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '409': {
+            description: 'Solapamiento con otro evento',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/staff-blocks/{id}': {
+      delete: {
+        tags: ['Agenda'],
+        operationId: 'cancelStaffBlock',
+        summary: 'Cancela un bloqueo y libera la ocupación',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/CancelResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/calendar': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'getCalendar',
+        summary: 'Eventos del calendario (sesiones, reservas y bloqueos) filtrados por alcance',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'from', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'to', in: 'query', schema: { type: 'string', format: 'date' } },
+          { name: 'facilityId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'coachUserId', in: 'query', schema: { type: 'string' } },
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'programId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          {
+            name: 'kind',
+            in: 'query',
+            schema: { type: 'string', enum: ['session', 'booking', 'staff_block'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/CalendarResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
+    '/api/v1/sessions/{id}/attendance': {
+      get: {
+        tags: ['Agenda'],
+        operationId: 'listSessionAttendance',
+        summary: 'Registros de asistencia de una sesión',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AttendanceListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      post: {
+        tags: ['Agenda'],
+        operationId: 'markAttendance',
+        summary:
+          'Marca o actualiza la asistencia de un miembro (entrenador de la sesión o classes:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/AttendanceInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/AttendanceResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -2889,6 +3699,676 @@ export const openApiDocument = {
             properties: {
               result: {
                 type: 'object',
+              },
+            },
+          },
+        },
+      },
+      Facility: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          name: {
+            type: 'string',
+          },
+          sportKey: {
+            type: 'string',
+          },
+          facilityType: {
+            type: 'string',
+          },
+          surface: {
+            type: ['string', 'null'],
+          },
+          indoor: {
+            type: 'boolean',
+          },
+          hourlyFeeCents: {
+            type: 'integer',
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      FacilityInput: {
+        type: 'object',
+        properties: {
+          name: {
+            type: 'string',
+          },
+          facilityType: {
+            type: 'string',
+            enum: ['court', 'field', 'track', 'room', 'other'],
+          },
+          surface: {
+            type: ['string', 'null'],
+          },
+          indoor: {
+            type: 'boolean',
+          },
+          hourlyFeeCents: {
+            type: 'integer',
+            minimum: 0,
+          },
+          active: {
+            type: 'boolean',
+          },
+          notes: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      FacilityResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              facility: {
+                $ref: '#/components/schemas/Facility',
+              },
+            },
+          },
+        },
+      },
+      FacilityListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Facility',
+                },
+              },
+            },
+          },
+        },
+      },
+      Program: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          kind: {
+            type: 'string',
+            enum: [
+              'group_class',
+              'clinic',
+              'camp',
+              'event',
+              'private_lesson',
+              'facility_reservation',
+            ],
+          },
+          name: {
+            type: 'string',
+          },
+          capacity: {
+            type: ['integer', 'null'],
+          },
+          priceCents: {
+            type: 'integer',
+          },
+          billingCadence: {
+            type: 'string',
+            enum: ['one_time', 'monthly', 'term', 'package'],
+          },
+          startDate: {
+            type: 'string',
+            format: 'date',
+          },
+          endDate: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      ProgramInput: {
+        type: 'object',
+        properties: {
+          kind: {
+            type: 'string',
+          },
+          name: {
+            type: 'string',
+          },
+          description: {
+            type: ['string', 'null'],
+          },
+          facilityId: {
+            type: ['string', 'null'],
+            format: 'uuid',
+          },
+          coachUserId: {
+            type: ['string', 'null'],
+          },
+          capacity: {
+            type: ['integer', 'null'],
+          },
+          priceCents: {
+            type: 'integer',
+            minimum: 0,
+          },
+          billingCadence: {
+            type: 'string',
+          },
+          startDate: {
+            type: 'string',
+            format: 'date',
+          },
+          endDate: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+          recurrenceWeekday: {
+            type: ['integer', 'null'],
+            minimum: 0,
+            maximum: 6,
+          },
+          startTime: {
+            type: ['string', 'null'],
+          },
+          endTime: {
+            type: ['string', 'null'],
+          },
+          waitlistEnabled: {
+            type: 'boolean',
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      ProgramResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              program: {
+                $ref: '#/components/schemas/Program',
+              },
+            },
+          },
+        },
+      },
+      ProgramListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Program',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      Session: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          programId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          startsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          endsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          status: {
+            type: 'string',
+            enum: ['scheduled', 'cancelled', 'completed'],
+          },
+        },
+      },
+      SessionListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Session',
+                },
+              },
+            },
+          },
+        },
+      },
+      Enrollment: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          programId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          status: {
+            type: 'string',
+            enum: ['active', 'cancelled', 'completed'],
+          },
+          priceCents: {
+            type: 'integer',
+          },
+        },
+      },
+      EnrollInput: {
+        type: 'object',
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          overrideReason: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      EnrollmentResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              enrollment: {
+                $ref: '#/components/schemas/Enrollment',
+              },
+            },
+          },
+        },
+      },
+      EnrollmentListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Enrollment',
+                },
+              },
+            },
+          },
+        },
+      },
+      WaitlistEntry: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          programId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          position: {
+            type: 'integer',
+          },
+          status: {
+            type: 'string',
+            enum: ['waiting', 'offered', 'accepted', 'expired', 'cancelled'],
+          },
+          offerExpiresAt: {
+            type: ['string', 'null'],
+            format: 'date-time',
+          },
+        },
+      },
+      WaitlistJoinInput: {
+        type: 'object',
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+        },
+      },
+      WaitlistEntryResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              entry: {
+                $ref: '#/components/schemas/WaitlistEntry',
+              },
+            },
+          },
+        },
+      },
+      WaitlistListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/WaitlistEntry',
+                },
+              },
+            },
+          },
+        },
+      },
+      CancelInput: {
+        type: 'object',
+        properties: {
+          reason: {
+            type: ['string', 'null'],
+          },
+          overrideReason: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      Booking: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          kind: {
+            type: 'string',
+            enum: ['private_lesson', 'facility_reservation'],
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          facilityId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          startsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          endsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          status: {
+            type: 'string',
+            enum: ['scheduled', 'cancelled', 'completed', 'no_show'],
+          },
+          priceCents: {
+            type: 'integer',
+          },
+          lateCancellation: {
+            type: 'boolean',
+          },
+        },
+      },
+      BookingInput: {
+        type: 'object',
+        properties: {
+          kind: {
+            type: 'string',
+            enum: ['private_lesson', 'facility_reservation'],
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          programId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          facilityId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          coachUserId: {
+            type: ['string', 'null'],
+          },
+          startsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          durationMinutes: {
+            type: 'integer',
+            minimum: 15,
+            maximum: 480,
+          },
+          notes: {
+            type: ['string', 'null'],
+          },
+          overrideReason: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      BookingResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              booking: {
+                $ref: '#/components/schemas/Booking',
+              },
+            },
+          },
+        },
+      },
+      BookingListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Booking',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      StaffBlock: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          resourceType: {
+            type: 'string',
+            enum: ['facility', 'coach'],
+          },
+          resourceId: {
+            type: 'string',
+          },
+          startsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          endsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          reason: {
+            type: 'string',
+          },
+        },
+      },
+      StaffBlockInput: {
+        type: 'object',
+        properties: {
+          resourceType: {
+            type: 'string',
+            enum: ['facility', 'coach'],
+          },
+          resourceId: {
+            type: 'string',
+          },
+          startsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          endsAt: {
+            type: 'string',
+            format: 'date-time',
+          },
+          reason: {
+            type: 'string',
+          },
+        },
+      },
+      StaffBlockResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              block: {
+                $ref: '#/components/schemas/StaffBlock',
+              },
+            },
+          },
+        },
+      },
+      StaffBlockListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/StaffBlock',
+                },
+              },
+            },
+          },
+        },
+      },
+      CancelResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              cancelled: {
+                type: 'boolean',
+              },
+            },
+          },
+        },
+      },
+      CalendarResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              from: {
+                type: 'string',
+                format: 'date',
+              },
+              to: {
+                type: 'string',
+                format: 'date',
+              },
+              events: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                },
+              },
+            },
+          },
+        },
+      },
+      AttendanceInput: {
+        type: 'object',
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          status: {
+            type: 'string',
+            enum: ['present', 'absent', 'late'],
+          },
+        },
+      },
+      AttendanceResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              attendance: {
+                type: 'object',
+              },
+            },
+          },
+        },
+      },
+      AttendanceListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  type: 'object',
+                },
               },
             },
           },

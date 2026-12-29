@@ -44,6 +44,16 @@ export function endOfDayInTimeZone(date: Date, timeZone: string): Date {
 }
 
 /**
+ * Convert an organization-local calendar date (`YYYY-MM-DD`) and time
+ * (`HH:MM`, 24h) into the corresponding UTC instant.
+ */
+export function zonedDateTimeToUtc(date: string, time: string, timeZone: string): Date {
+  const result = fromZonedTime(`${date}T${time}:00`, timeZone);
+  assertValidDate(result, 'fecha y hora');
+  return result;
+}
+
+/**
  * Add calendar days while preserving wall-clock time in `timeZone` (so DST
  * transitions do not shift the local time, e.g. a 09:00 class stays at 09:00).
  */

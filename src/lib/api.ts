@@ -120,6 +120,20 @@ export function parseWithSchema<T>(schema: ZodType<T>, input: unknown): T {
   return result.data;
 }
 
+/** Read a JSON object body (path parameters are merged before schema validation). */
+export async function readJsonObject(request: Request): Promise<Record<string, unknown>> {
+  let raw: unknown;
+  try {
+    raw = await request.json();
+  } catch {
+    raw = undefined;
+  }
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ValidationError('El cuerpo de la solicitud debe ser un objeto JSON válido.');
+  }
+  return raw as Record<string, unknown>;
+}
+
 /** Parse and validate a JSON request body. */
 export async function parseJsonBody<T>(request: Request, schema: ZodType<T>): Promise<T> {
   let raw: unknown;
