@@ -22,6 +22,8 @@ export const openApiDocument = {
     },
     { name: 'Invitaciones', description: 'Invitaciones a miembros, acudientes y personal' },
     { name: 'Usuarios', description: 'Usuarios del club y asignación de roles' },
+    { name: 'Membresías', description: 'Planes, suscripciones y descuentos del club' },
+    { name: 'Facturación', description: 'Cargos, facturas, pagos y estados de cuenta' },
   ],
   paths: {
     '/api/health': {
@@ -645,6 +647,1064 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/membership-plans': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'listMembershipPlans',
+        summary: 'Lista planes de membresía',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['active', 'archived', 'all'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MembershipPlanListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Membresías'],
+        operationId: 'createMembershipPlan',
+        summary: 'Crea un plan (plans:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/MembershipPlanInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MembershipPlanResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/membership-plans/{id}': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'getMembershipPlan',
+        summary: 'Detalle de un plan',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MembershipPlanResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Membresías'],
+        operationId: 'updateMembershipPlan',
+        summary: 'Actualiza o archiva un plan (plans:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/MembershipPlanInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MembershipPlanResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Membresías'],
+        operationId: 'archiveMembershipPlan',
+        summary: 'Archiva un plan sin borrar historial',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/MembershipPlanResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/discounts': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'listDiscounts',
+        summary: 'Lista descuentos (discounts:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['active', 'archived', 'all'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DiscountListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Membresías'],
+        operationId: 'createDiscount',
+        summary: 'Crea un descuento (discounts:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/DiscountInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DiscountResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/discounts/{id}': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'getDiscount',
+        summary: 'Detalle de un descuento',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DiscountResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Membresías'],
+        operationId: 'updateDiscount',
+        summary: 'Actualiza un descuento',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/DiscountInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DiscountResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      delete: {
+        tags: ['Membresías'],
+        operationId: 'archiveDiscount',
+        summary: 'Archiva un descuento',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/DiscountResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/subscriptions': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'listSubscriptions',
+        summary: 'Lista suscripciones dentro del alcance del usuario',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/SubscriptionListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Membresías'],
+        operationId: 'createSubscription',
+        summary: 'Asigna un plan a un miembro (subscriptions:assign)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/SubscriptionInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SubscriptionResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/subscriptions/{id}': {
+      get: {
+        tags: ['Membresías'],
+        operationId: 'getSubscription',
+        summary: 'Detalle de una suscripción',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SubscriptionResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+      patch: {
+        tags: ['Membresías'],
+        operationId: 'updateSubscription',
+        summary: 'Actualiza una suscripción (subscriptions:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/SubscriptionUpdateInput' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SubscriptionResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/subscriptions/{id}/discounts': {
+      post: {
+        tags: ['Membresías'],
+        operationId: 'attachSubscriptionDiscount',
+        summary: 'Aplica un descuento a la suscripción (discounts:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/AttachDiscountInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SubscriptionResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/subscriptions/{id}/discounts/{discountId}': {
+      delete: {
+        tags: ['Membresías'],
+        operationId: 'removeSubscriptionDiscount',
+        summary: 'Quita un descuento de la suscripción',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+          {
+            name: 'discountId',
+            in: 'path',
+            required: true,
+            schema: { type: 'string', format: 'uuid' },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SubscriptionResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/charges': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'listCharges',
+        summary: 'Lista cargos (charges:view)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['open', 'invoiced', 'cancelled'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ChargeListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Facturación'],
+        operationId: 'createCharge',
+        summary: 'Crea un cargo manual (charges:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/ChargeInput' } } },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ChargeResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/charges/{id}/cancel': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'cancelCharge',
+        summary: 'Cancela un cargo abierto (charges:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ChargeResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Cargo ya facturado o cancelado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/invoices': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'listInvoices',
+        summary: 'Lista facturas dentro del alcance del usuario',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/InvoiceListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Facturación'],
+        operationId: 'createInvoice',
+        summary: 'Crea una factura a partir de cargos abiertos (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/InvoiceInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/InvoiceResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/invoices/{id}': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'getInvoice',
+        summary: 'Factura con líneas y pagos',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/InvoiceResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/invoices/{id}/issue': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'issueInvoice',
+        summary: 'Emite una factura en borrador (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/InvoiceResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/invoices/{id}/void': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'voidInvoice',
+        summary: 'Anula una factura sin pagos aplicados (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: { 'application/json': { schema: { $ref: '#/components/schemas/VoidInput' } } },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/InvoiceResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Factura con pagos aplicados',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/invoices/{id}/payments': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'listInvoicePayments',
+        summary: 'Lista pagos de una factura',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Facturación'],
+        operationId: 'recordInvoicePayment',
+        summary: 'Registra un pago en efectivo o transferencia (payments:record)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/PaymentInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/members/{id}/statement': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'getMemberStatement',
+        summary: 'Estado de cuenta del miembro (alcance propio o members:view_billing)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/StatementResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/payments': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'listPayments',
+        summary: 'Lista pagos dentro del alcance del usuario',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'method', in: 'query', schema: { type: 'string' } },
+          { name: 'memberId', in: 'query', schema: { type: 'string', format: 'uuid' } },
+          { name: 'q', in: 'query', schema: { type: 'string' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentListResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Facturación'],
+        operationId: 'recordPayment',
+        summary: 'Registra un pago (payments:record)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/PaymentInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/payments/{id}': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'getPayment',
+        summary: 'Detalle de un pago con sus aplicaciones',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/payments/{id}/confirm': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'confirmPayment',
+        summary: 'Confirma una transferencia pendiente (payments:reconcile)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/payments/{id}/void': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'voidPayment',
+        summary: 'Anula un pago y revierte sus aplicaciones (payments:reconcile)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/VoidPaymentInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/PaymentResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/billing/run': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'runBilling',
+        summary: 'Ejecuta la cobranza manualmente (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/BillingRunInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/BillingRunResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
+    '/api/v1/billing/preview': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'getBillingPreview',
+        summary: 'Vista previa de la cobranza (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [{ name: 'asOfDate', in: 'query', schema: { type: 'string', format: 'date' } }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/BillingPreviewResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
+    '/api/v1/billing/runs': {
+      get: {
+        tags: ['Facturación'],
+        operationId: 'listBillingRuns',
+        summary: 'Ejecuciones recientes de cobranza (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/BillingRunListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
+    '/api/v1/billing/subscription-status': {
+      post: {
+        tags: ['Facturación'],
+        operationId: 'syncSubscriptionStatuses',
+        summary: 'Actualiza estados de suscripciones por mora (invoices:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/BillingRunInput' } },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/SubscriptionStatusResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -1034,6 +2094,802 @@ export const openApiDocument = {
               assigned: { type: 'boolean' },
               removed: { type: 'boolean' },
               roles: { type: 'array', items: { type: 'string' } },
+            },
+          },
+        },
+      },
+      MembershipPlan: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          name: {
+            type: 'string',
+          },
+          priceCents: {
+            type: 'integer',
+          },
+          currency: {
+            type: 'string',
+          },
+          billingPeriod: {
+            type: 'string',
+            enum: ['monthly', 'annual'],
+          },
+          joiningFeeCents: {
+            type: 'integer',
+          },
+          gracePeriodDays: {
+            type: ['integer', 'null'],
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      MembershipPlanInput: {
+        type: 'object',
+        required: ['name', 'priceCents'],
+        properties: {
+          name: {
+            type: 'string',
+          },
+          description: {
+            type: ['string', 'null'],
+          },
+          priceCents: {
+            type: 'integer',
+            minimum: 0,
+          },
+          billingPeriod: {
+            type: 'string',
+            enum: ['monthly', 'annual'],
+          },
+          joiningFeeCents: {
+            type: 'integer',
+            minimum: 0,
+          },
+          gracePeriodDays: {
+            type: ['integer', 'null'],
+            minimum: 0,
+            maximum: 90,
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      MembershipPlanResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              plan: {
+                $ref: '#/components/schemas/MembershipPlan',
+              },
+            },
+          },
+        },
+      },
+      MembershipPlanListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/MembershipPlan',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      Discount: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          name: {
+            type: 'string',
+          },
+          reason: {
+            type: 'string',
+          },
+          type: {
+            type: 'string',
+            enum: ['percentage', 'fixed'],
+          },
+          value: {
+            type: 'integer',
+          },
+          scope: {
+            type: 'string',
+            enum: ['membership_plan', 'program', 'one_off'],
+          },
+          planId: {
+            type: ['string', 'null'],
+            format: 'uuid',
+          },
+          category: {
+            type: 'string',
+            enum: ['promo', 'scholarship', 'other'],
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      DiscountInput: {
+        type: 'object',
+        required: ['name', 'reason', 'type', 'value'],
+        properties: {
+          name: {
+            type: 'string',
+          },
+          reason: {
+            type: 'string',
+          },
+          type: {
+            type: 'string',
+            enum: ['percentage', 'fixed'],
+          },
+          value: {
+            type: 'integer',
+            description: 'Basis points (100 = 1 %) for percentage; minor units for fixed',
+          },
+          scope: {
+            type: 'string',
+            enum: ['membership_plan', 'program', 'one_off'],
+          },
+          planId: {
+            type: ['string', 'null'],
+            format: 'uuid',
+          },
+          category: {
+            type: 'string',
+            enum: ['promo', 'scholarship', 'other'],
+          },
+          active: {
+            type: 'boolean',
+          },
+        },
+      },
+      DiscountResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              discount: {
+                $ref: '#/components/schemas/Discount',
+              },
+            },
+          },
+        },
+      },
+      DiscountListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Discount',
+                },
+              },
+            },
+          },
+        },
+      },
+      Subscription: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          planId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          startDate: {
+            type: 'string',
+            format: 'date',
+          },
+          endDate: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+          billingDay: {
+            type: 'integer',
+          },
+          status: {
+            type: 'string',
+            enum: ['pending', 'active', 'grace', 'suspended', 'cancelled', 'expired'],
+          },
+          nextInvoiceDate: {
+            type: 'string',
+            format: 'date',
+          },
+          discounts: {
+            type: 'array',
+            items: {
+              type: 'object',
+            },
+          },
+        },
+      },
+      SubscriptionInput: {
+        type: 'object',
+        required: ['memberId', 'planId', 'startDate'],
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          planId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          startDate: {
+            type: 'string',
+            format: 'date',
+          },
+          endDate: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+          billingDay: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 31,
+          },
+          nextInvoiceDate: {
+            type: 'string',
+            format: 'date',
+          },
+        },
+      },
+      SubscriptionUpdateInput: {
+        type: 'object',
+        properties: {
+          planId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          startDate: {
+            type: 'string',
+            format: 'date',
+          },
+          endDate: {
+            type: ['string', 'null'],
+            format: 'date',
+          },
+          billingDay: {
+            type: 'integer',
+            minimum: 1,
+            maximum: 31,
+          },
+          status: {
+            type: 'string',
+          },
+          nextInvoiceDate: {
+            type: 'string',
+            format: 'date',
+          },
+        },
+      },
+      AttachDiscountInput: {
+        type: 'object',
+        required: ['discountId'],
+        properties: {
+          discountId: {
+            type: 'string',
+            format: 'uuid',
+          },
+        },
+      },
+      SubscriptionResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              subscription: {
+                $ref: '#/components/schemas/Subscription',
+              },
+            },
+          },
+        },
+      },
+      SubscriptionListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Subscription',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      Charge: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          type: {
+            type: 'string',
+          },
+          description: {
+            type: 'string',
+          },
+          amountCents: {
+            type: 'integer',
+          },
+          discountCents: {
+            type: 'integer',
+          },
+          dueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          status: {
+            type: 'string',
+            enum: ['open', 'invoiced', 'cancelled'],
+          },
+          dedupeKey: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      ChargeInput: {
+        type: 'object',
+        required: ['memberId', 'type', 'description', 'amountCents', 'dueDate'],
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          type: {
+            type: 'string',
+            enum: [
+              'membership',
+              'class_tuition',
+              'private_lesson',
+              'facility_fee',
+              'one_off',
+              'registration',
+            ],
+          },
+          description: {
+            type: 'string',
+          },
+          amountCents: {
+            type: 'integer',
+            minimum: 1,
+          },
+          discountCents: {
+            type: 'integer',
+            minimum: 0,
+          },
+          dueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          sourceType: {
+            type: ['string', 'null'],
+          },
+          sourceId: {
+            type: ['string', 'null'],
+            format: 'uuid',
+          },
+          dedupeKey: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      ChargeResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              charge: {
+                $ref: '#/components/schemas/Charge',
+              },
+            },
+          },
+        },
+      },
+      ChargeListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Charge',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      Invoice: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          number: {
+            type: 'string',
+          },
+          issueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          dueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          status: {
+            type: 'string',
+            enum: ['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'void'],
+          },
+          subtotalCents: {
+            type: 'integer',
+          },
+          discountCents: {
+            type: 'integer',
+          },
+          totalCents: {
+            type: 'integer',
+          },
+          balanceCents: {
+            type: 'integer',
+          },
+          lines: {
+            type: 'array',
+            items: {
+              type: 'object',
+            },
+          },
+          payments: {
+            type: 'array',
+            items: {
+              type: 'object',
+            },
+          },
+        },
+      },
+      InvoiceInput: {
+        type: 'object',
+        required: ['memberId'],
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          chargeIds: {
+            type: 'array',
+            items: {
+              type: 'string',
+              format: 'uuid',
+            },
+          },
+          issueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          dueDate: {
+            type: 'string',
+            format: 'date',
+          },
+          asDraft: {
+            type: 'boolean',
+          },
+        },
+      },
+      InvoiceResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              invoice: {
+                $ref: '#/components/schemas/Invoice',
+              },
+            },
+          },
+        },
+      },
+      InvoiceListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Invoice',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      VoidInput: {
+        type: 'object',
+        required: ['reason'],
+        properties: {
+          reason: {
+            type: 'string',
+            minLength: 2,
+            maxLength: 300,
+          },
+        },
+      },
+      VoidPaymentInput: {
+        type: 'object',
+        properties: {
+          reason: {
+            type: ['string', 'null'],
+            maxLength: 300,
+          },
+        },
+      },
+      Payment: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          invoiceId: {
+            type: ['string', 'null'],
+            format: 'uuid',
+          },
+          method: {
+            type: 'string',
+            enum: ['cash', 'bank_transfer', 'wompi'],
+          },
+          status: {
+            type: 'string',
+            enum: ['pending', 'confirmed', 'failed', 'void'],
+          },
+          amountCents: {
+            type: 'integer',
+          },
+          receiptNumber: {
+            type: ['string', 'null'],
+          },
+          reference: {
+            type: ['string', 'null'],
+          },
+          allocations: {
+            type: 'array',
+            items: {
+              type: 'object',
+            },
+          },
+          creditCents: {
+            type: 'integer',
+          },
+        },
+      },
+      PaymentInput: {
+        type: 'object',
+        required: ['amountCents', 'method'],
+        properties: {
+          memberId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          invoiceId: {
+            type: 'string',
+            format: 'uuid',
+          },
+          amountCents: {
+            type: 'integer',
+            minimum: 1,
+          },
+          method: {
+            type: 'string',
+            enum: ['cash', 'bank_transfer'],
+          },
+          reference: {
+            type: ['string', 'null'],
+          },
+          notes: {
+            type: ['string', 'null'],
+          },
+        },
+      },
+      PaymentResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              payment: {
+                $ref: '#/components/schemas/Payment',
+              },
+            },
+          },
+        },
+      },
+      PaymentListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/Payment',
+                },
+              },
+            },
+          },
+          meta: {
+            type: 'object',
+          },
+        },
+      },
+      StatementResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              statement: {
+                type: 'object',
+              },
+            },
+          },
+        },
+      },
+      BillingRunInput: {
+        type: 'object',
+        properties: {
+          asOfDate: {
+            type: 'string',
+            format: 'date',
+          },
+        },
+      },
+      BillingRun: {
+        type: 'object',
+        properties: {
+          id: {
+            type: 'string',
+            format: 'uuid',
+          },
+          trigger: {
+            type: 'string',
+            enum: ['manual', 'scheduled'],
+          },
+          status: {
+            type: 'string',
+            enum: ['completed', 'failed'],
+          },
+          asOfDate: {
+            type: 'string',
+            format: 'date',
+          },
+          invoicesCreatedCount: {
+            type: 'integer',
+          },
+          totalBilledCents: {
+            type: 'integer',
+          },
+          result: {
+            type: ['object', 'null'],
+          },
+        },
+      },
+      BillingRunResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              run: {
+                $ref: '#/components/schemas/BillingRun',
+              },
+            },
+          },
+        },
+      },
+      BillingRunListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: {
+                  $ref: '#/components/schemas/BillingRun',
+                },
+              },
+            },
+          },
+        },
+      },
+      BillingPreviewResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              preview: {
+                type: 'object',
+              },
+            },
+          },
+        },
+      },
+      SubscriptionStatusResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              result: {
+                type: 'object',
+              },
             },
           },
         },

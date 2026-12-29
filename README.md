@@ -4,7 +4,7 @@ A responsive web application for running a tennis club: members and guardians, m
 
 The product design and phased delivery plan live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
-> **Status:** Phase 1 — Members & accounts is implemented: staff register adult and junior members, link guardians, invite members/guardians/staff, assign roles and manage invitations; members and guardians sign in to a portal with their own profile and linked juniors. Phase 0 (foundation: authentication, organization context, RBAC, audit log, job queue, app shell, settings, PWA basics) is the base. Later phases add billing, scheduling, finance and notifications.
+> **Status:** Phase 2 — Memberships & manual billing is implemented on top of Phase 1 (members, guardians, invitations, staff roles and member portal) and Phase 0 (foundation: authentication, organization context, RBAC, audit log, job queue, app shell, settings, PWA basics). Staff manage membership plans, discounts and subscriptions; billing runs generate numbered invoices from subscriptions and open charges (with discounts and full scholarships), cash and bank-transfer payments allocate oldest-first with account credit, and printable/PDF invoices, receipts and statements are available to staff and members. Later phases add scheduling, classes, online payments and notifications.
 
 ## Tech stack
 
@@ -14,8 +14,9 @@ The product design and phased delivery plan live in [`docs/DESIGN.md`](docs/DESI
 - **PostgreSQL 17** + **Drizzle ORM** / `drizzle-kit`
 - **Better Auth** (email + password, httpOnly session cookies, Bearer token plugin for `/api/v1`)
 - **Zod** for validation, **date-fns-tz** for timezone-aware dates
+- **pdf-lib** for server-side invoice, receipt and statement PDFs (standard fonts, no browser dependency)
 - **Vitest** (unit + integration) and **Playwright** (end-to-end smoke tests)
-- Background worker (`worker/index.ts`) processing a PostgreSQL-backed job queue
+- Background worker (`worker/index.ts`) processing a PostgreSQL-backed job queue (`billing.run`, `subscription.status` and notification outbox stubs)
 
 ## Prerequisites
 
@@ -78,9 +79,9 @@ npm run worker:dev
 
 ## Testing
 
-- **Unit tests** (`tests/unit`) cover pure logic: the RBAC permission matrix for all six roles, rate limiter, money and timezone/date helpers, API envelope/error/pagination helpers, job retry backoff, formatting helpers, member age/category validation, invitation tokens and the local storage adapter.
-- **Integration tests** (`tests/integration`) run against the database in `TEST_DATABASE_URL` (via `.env.test`), apply migrations once in global setup, then truncate and run the real seed per test file. They cover `/api/health`, `/api/v1/me` (cookie + Bearer), organization/tenant scoping, the multi-role permission union, settings updates with audit logging, seed idempotency, job dedupe/claim/complete/retry/recovery and transaction rollback, plus member CRUD and isolation, the guardian access matrix, invitation lifecycle (expired/revoked/reused) and role assignment with the last-administrator guard.
-- **E2E tests** (`tests/e2e`) start the production server (`npm run start`) or reuse a running one locally. They require a migrated and seeded database that matches `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (defaults: `admin@tennisclub.local` / `ChangeMe123!`). Install Chromium once with `npx playwright install chromium`. The members flow creates timestamped records, so it can run repeatedly against the same database.
+- **Unit tests** (`tests/unit`) cover pure logic: the RBAC permission matrix for all six roles, rate limiter, money and timezone/date helpers (including discount basis points, stacking and rounding), API envelope/error/pagination helpers, job retry backoff, formatting helpers, member age/category validation, invitation tokens, billing schedule date math (month-end, leap year, annual, grace/suspension), invoice/payment allocation calculations, billing validation schemas and the local storage adapter.
+- **Integration tests** (`tests/integration`) run against the database in `TEST_DATABASE_URL` (via `.env.test`), apply migrations once in global setup, then truncate and run the real seed per test file. They cover `/api/health`, `/api/v1/me` (cookie + Bearer), organization/tenant scoping, the multi-role permission union, settings updates with audit logging, seed idempotency, job dedupe/claim/complete/retry/recovery and transaction rollback, member CRUD and isolation, the guardian access matrix, invitation lifecycle (expired/revoked/reused) and role assignment with the last-administrator guard. Billing tests cover plans, discounts, subscriptions, idempotent billing runs (monthly/annual/full scholarship), sequential document numbers under concurrency, charge dedupe keys, cancel/issue/void rules, partial/overpayment credit allocation, bank-transfer confirmation/voids, subscription grace/suspension/expiry, member/tenant isolation, statements/PDFs and the `/api/v1` billing endpoints.
+- **E2E tests** (`tests/e2e`) start the production server (`npm run start`) or reuse a running one locally. They require a migrated and seeded database that matches `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (defaults: `admin@tennisclub.local` / `ChangeMe123!`). Install Chromium once with `npx playwright install chromium`. The members and billing flows create timestamped records, so they can run repeatedly against the same database. The billing flow walks an admin through creating a plan and a 50% scholarship, assigning the membership and running billing, then has a front desk user record a partial cash payment, finance record the remainder and open the receipt, and the member sees the paid invoice, downloads the PDF and opens their statement.
 
 ```bash
 npm run build
@@ -93,12 +94,15 @@ npm run test:e2e
 src/
   app/
     [locale]/            Spanish UI: login, invite acceptance, authenticated shell, dashboard,
-                         members, invitations, staff & roles, member portal, settings
-    api/                 /api/auth/[...all], /api/health, /api/storage/[...key], /api/v1/*
-  components/            UI primitives, layout shell, forms and brand mark
+                         members, invitations, staff & roles, plans, discounts, invoices,
+                         payments, billing run, member portal, settings, printable documents
+                         (print route group without the app shell)
+    api/                 /api/auth/[...all], /api/health, /api/storage/[...key], /api/documents/* (PDFs), /api/v1/*
+  components/            UI primitives, layout shell, forms, billing and print components, brand mark
   db/
-    schema/              Drizzle tables (auth, organizations, RBAC, platform, members, storage)
-    migrations/          Generated SQL migrations (committed)
+    schema/              Drizzle tables (auth, organizations, RBAC, platform, members, memberships,
+                         finance, storage)
+    migrations/          Generated SQL migrations (committed; 0002_memberships_billing)
     seed.ts, migrate.ts  Idempotent seed and migration runner
   i18n/                  next-intl routing, navigation and request config
   lib/                   db, env, errors, api envelope helpers, money, dates, format
@@ -106,6 +110,9 @@ src/
     auth/                Better Auth config, session helpers, permissions, rate limiter, actions
     organizations/       Org context, RBAC enforcement, settings service, actions
     members/             Member profiles, guardians, access scope, validation, server actions
+    memberships/         Plans, discounts, subscriptions, billing schedule helpers, actions
+    finance/             Charges, invoices, payments, billing run, subscription status sync,
+                         statements, PDF rendering, actions
     invitations/         Invitation lifecycle, single-use tokens, acceptance, server actions
     users/               Staff directory and organization-scoped role management
     storage/             Storage adapter (local filesystem / S3-compatible) and attachments
@@ -131,13 +138,23 @@ All `/api/v1` endpoints return a stable envelope: `{ "data": ..., "meta"?: ... }
 - `GET/POST /api/v1/invitations`, `POST /api/v1/invitations/:id/revoke`, `POST /api/v1/invitations/:id/resend` — member, guardian and staff invitations with single-use hashed tokens.
 - `POST /api/v1/invitations/accept` — public endpoint that creates the account, assigns the role and links the member/guardian.
 - `GET /api/v1/users`, `POST/DELETE /api/v1/users/:id/roles` — staff directory and organization-scoped role assignment (protected against removing the last administrator).
-- `GET /api/v1/openapi.json` — OpenAPI 3.1 contract for the versioned API.
+- `GET/POST /api/v1/membership-plans`, `GET/PATCH/DELETE /api/v1/membership-plans/:id` — membership plans (archive instead of delete).
+- `GET/POST /api/v1/discounts`, `GET/PATCH/DELETE /api/v1/discounts/:id` — discounts (percentage in basis points or fixed minor units; scholarship/promo category).
+- `GET/POST /api/v1/subscriptions`, `GET/PATCH /api/v1/subscriptions/:id`, `POST /api/v1/subscriptions/:id/discounts`, `DELETE /api/v1/subscriptions/:id/discounts/:discountId` — subscriptions and applied discounts (own-scope for members).
+- `GET/POST /api/v1/charges`, `POST /api/v1/charges/:id/cancel` — manual and module charges (idempotent via per-organization `dedupeKey`).
+- `GET/POST /api/v1/invoices`, `GET /api/v1/invoices/:id`, `POST /api/v1/invoices/:id/issue`, `POST /api/v1/invoices/:id/void`, `GET/POST /api/v1/invoices/:id/payments` — invoices, issuing/voiding and invoice payment recording.
+- `GET/POST /api/v1/payments`, `GET /api/v1/payments/:id`, `POST /api/v1/payments/:id/confirm`, `POST /api/v1/payments/:id/void` — payments, transfer confirmation and audited voids.
+- `GET /api/v1/members/:id/statement` — member account statement (own scope or staff with `members:view_billing`).
+- `GET /api/v1/billing/preview`, `POST /api/v1/billing/run`, `GET /api/v1/billing/runs`, `POST /api/v1/billing/subscription-status` — dry-run preview, idempotent billing run, run history and subscription status sync (finance/admin).
+- `GET /api/documents/invoices/:id`, `GET /api/documents/payments/:id/receipt`, `GET /api/documents/members/:id/statement` — printable PDFs with the same session and scope checks (the HTML print pages live at `/invoices/:id/print`, `/payments/:id/receipt` and `/members/:id/statement`).
+- `GET /api/v1/openapi.json` — OpenAPI 3.1 contract for the versioned API (includes plans, discounts, subscriptions, charges, invoices, payments, statements and billing runs).
 
 ## Architecture highlights
 
 - **Tenant-ready from day one:** every tenant-owned table carries `organization_id`. v1 seeds a single organization (`default-club`) and exposes no organization switcher, but all queries and RBAC checks are scoped by the resolved organization context.
 - **RBAC:** permission keys and the six-role matrix live in `src/modules/auth/permissions.ts` and are enforced server-side (`requireOrgContext`, `requirePermission`) and by the database-backed role assignments.
-- **Jobs:** `src/modules/jobs/service.ts` provides transactional enqueue, deduplicated jobs per organization, atomic claim with `FOR UPDATE SKIP LOCKED`, exponential backoff retries, stale-run recovery and a worker with graceful shutdown. Handlers register in `src/modules/jobs/handlers.ts`.
+- **Jobs:** `src/modules/jobs/service.ts` provides transactional enqueue, deduplicated jobs per organization, atomic claim with `FOR UPDATE SKIP LOCKED`, exponential backoff retries, stale-run recovery and a worker with graceful shutdown. Handlers register in `src/modules/jobs/handlers.ts`; `billing.run` and `subscription.status` reuse the same services as the staff UI, and `notification.invoice_issued` / `notification.payment_receipt` are outbox stubs pending the Phase 6 notification transport.
+- **Membership billing:** money stays in integer minor units (COP centavos); discount percentages are stored in basis points and applied sequentially on the running base. Invoices and receipts use per-organization sequences allocated atomically inside the transaction (`FAC-000001`, `REC-000001`). Billing runs are serialized per organization with an advisory lock, lock subscriptions `FOR UPDATE`, use deterministic charge dedupe keys (`membership:<subscriptionId>:<scheduledDate>`) and can be rerun safely. Payments allocate to the chosen invoice or oldest-open-first, keep overpayments as account credit and auto-apply credit to newly issued invoices; voids and invoice edits are audited.
 - **Audit:** sensitive mutations write an append-only `audit_logs` row in the same transaction.
 - **Future features** (multi-club tenancy UI, mobile apps, more languages, other sports, online store) are documented in `docs/DESIGN.md`; the schema, API, i18n, sport-keyed catalog and PWA foundations keep those doors open.
 

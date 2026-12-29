@@ -172,6 +172,7 @@ export const ROLE_PERMISSIONS: Record<RoleKey, readonly Permission[]> = {
     'enrollments:manage',
     'bookings:view',
     'bookings:book_for_members',
+    'invoices:view',
     'payments:record',
   ],
   finance: [

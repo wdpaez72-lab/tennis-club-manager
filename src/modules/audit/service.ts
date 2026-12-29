@@ -1,10 +1,10 @@
 import { auditLogs } from '@/db/schema';
 import { getDb, type DbExecutor } from '@/lib/db';
 
-/** Minimal actor/tenant shape needed to write an audit entry. */
+/** Minimal actor/tenant shape needed to write an audit entry. `user` is null for background jobs. */
 export interface AuditContext {
   organizationId: string;
-  user: { id: string };
+  user: { id: string | null } | null;
 }
 
 export interface AuditEntity {
@@ -29,7 +29,7 @@ export async function logAudit(
     .insert(auditLogs)
     .values({
       organizationId: ctx.organizationId,
-      actorUserId: ctx.user.id,
+      actorUserId: ctx.user?.id ?? null,
       action,
       entityType: entity.type,
       entityId: entity.id ?? null,

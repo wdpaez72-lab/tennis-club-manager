@@ -68,6 +68,21 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (has('users:manage')) {
     navItems.push({ href: '/staff', label: navT('staff'), icon: 'staff' });
   }
+  if (has('plans:view') && hasClubWideMemberScope(ctx)) {
+    navItems.push({ href: '/plans', label: navT('plans'), icon: 'plans' });
+  }
+  if (has('discounts:manage') && hasClubWideMemberScope(ctx)) {
+    navItems.push({ href: '/discounts', label: navT('discounts'), icon: 'discounts' });
+  }
+  if (has('invoices:view')) {
+    navItems.push({ href: '/invoices', label: navT('invoices'), icon: 'invoices' });
+  }
+  if (hasClubWideMemberScope(ctx) && (has('payments:record') || has('payments:reconcile'))) {
+    navItems.push({ href: '/payments', label: navT('payments'), icon: 'payments' });
+  }
+  if (has('invoices:manage') && hasClubWideMemberScope(ctx)) {
+    navItems.push({ href: '/billing', label: navT('billing'), icon: 'billing' });
+  }
   if (canSeePortal) {
     navItems.push({ href: '/profile', label: navT('profile'), icon: 'profile' });
   }

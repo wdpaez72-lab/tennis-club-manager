@@ -64,6 +64,7 @@ const EXPECTED: Record<RoleKey, Permission[]> = {
     'enrollments:manage',
     'bookings:view',
     'bookings:book_for_members',
+    'invoices:view',
     'payments:record',
   ],
   finance: [
@@ -184,6 +185,8 @@ describe('role boundaries', () => {
     expect(hasPermission(['front_desk'], 'bookings:book_for_members')).toBe(true);
     expect(hasPermission(['front_desk'], 'payments:record')).toBe(true);
     expect(hasPermission(['front_desk'], 'payments:reconcile')).toBe(false);
+    // Front desk can open invoices to record a partial cash payment, but cannot manage them.
+    expect(hasPermission(['front_desk'], 'invoices:view')).toBe(true);
     expect(hasPermission(['front_desk'], 'invoices:manage')).toBe(false);
     expect(hasPermission(['front_desk'], 'expenses:view')).toBe(false);
     expect(hasPermission(['front_desk'], 'members:view_medical')).toBe(false);

@@ -68,7 +68,7 @@ A user can hold **multiple roles** (for example, a club manager who also plays t
 | Membership plans & subscriptions | Full | Manage | Assign/view | Manage | — | View own |
 | Classes & events | Full | Manage | Manage enrollments | — | Manage own sessions, attendance | View, enroll, join waitlist |
 | Court calendar & bookings | Full | Manage, override, block | Book/cancel for members | — | View own schedule | Book/cancel own |
-| Charges, invoices, discounts | Full | View | Record cash payments | Full | — | View/pay own |
+| Charges, invoices, discounts | Full | View | View invoices; record cash payments | Full | — | View/pay own |
 | Online payment reconciliation | Full | — | — | Full | — | Pay own |
 | Expenses & financial reports | Full | View summary | — | Full | — | — |
 | Announcements | Full | Send | — | — | — | Receive |

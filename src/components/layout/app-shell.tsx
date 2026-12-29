@@ -4,10 +4,15 @@ import { useState } from 'react';
 import { useTranslations } from 'next-intl';
 import {
   CircleUserRound,
+  CreditCard,
+  FileText,
+  Layers,
   LayoutDashboard,
   LogOut,
   Mail,
   Menu,
+  Percent,
+  RefreshCcw,
   Settings,
   UserCog,
   UserRound,
@@ -30,10 +35,30 @@ import { TennisBallMark } from '@/components/brand/tennis-ball-mark';
 import { logoutAction } from '@/modules/auth/actions';
 
 export type ShellNavIcon =
-  'dashboard' | 'members' | 'invitations' | 'staff' | 'profile' | 'settings';
+  | 'dashboard'
+  | 'members'
+  | 'invitations'
+  | 'staff'
+  | 'plans'
+  | 'discounts'
+  | 'invoices'
+  | 'payments'
+  | 'billing'
+  | 'profile'
+  | 'settings';
 
 export type ShellNavHref =
-  '/dashboard' | '/members' | '/invitations' | '/staff' | '/profile' | '/settings';
+  | '/dashboard'
+  | '/members'
+  | '/invitations'
+  | '/staff'
+  | '/plans'
+  | '/discounts'
+  | '/invoices'
+  | '/payments'
+  | '/billing'
+  | '/profile'
+  | '/settings';
 
 export interface ShellNavItem {
   href: ShellNavHref;
@@ -56,6 +81,11 @@ const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
   members: Users,
   invitations: Mail,
   staff: UserCog,
+  plans: Layers,
+  discounts: Percent,
+  invoices: FileText,
+  payments: CreditCard,
+  billing: RefreshCcw,
   profile: UserRound,
   settings: Settings,
 };

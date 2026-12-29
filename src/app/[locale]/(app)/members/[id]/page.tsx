@@ -36,6 +36,7 @@ import { NotFoundCard } from '@/components/layout/not-found-card';
 import { InviteGuardianForm } from '@/components/invitations/invite-guardian-form';
 import { InviteMemberForm } from '@/components/invitations/invite-member-form';
 import { LinkGuardianForm } from '@/components/members/link-guardian-form';
+import { MemberBillingTab } from '@/components/billing/member-billing-tab';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -547,17 +548,15 @@ export default async function MemberDetailPage({
       ) : null}
 
       {activeTab === 'billing' ? (
-        <SectionCard title={t('billingTitle')} icon={Wallet}>
-          {canViewBilling ? (
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              {t('billingPlaceholder')}
-            </p>
-          ) : (
+        canViewBilling ? (
+          <MemberBillingTab ctx={ctx} memberId={member.id} />
+        ) : (
+          <SectionCard title={t('billingTitle')} icon={Wallet}>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t('billingRestricted')}
             </p>
-          )}
-        </SectionCard>
+          </SectionCard>
+        )
       ) : null}
 
       {activeTab === 'bookings' ? (
