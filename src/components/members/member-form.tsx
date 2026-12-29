@@ -144,7 +144,7 @@ export function MemberForm({
 
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold">{t('sectionPersonal')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field id="member-firstName" label={t('firstName')} error={errors.firstName}>
             <Input
               id="member-firstName"
@@ -199,7 +199,7 @@ export function MemberForm({
 
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold">{t('sectionContact')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
             id="member-documentType"
             label={t('documentType')}
@@ -282,7 +282,7 @@ export function MemberForm({
 
       <fieldset className="space-y-4">
         <legend className="text-sm font-semibold">{t('sectionEmergency')}</legend>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
             id="member-emergencyContactName"
             label={t('emergencyContactName')}

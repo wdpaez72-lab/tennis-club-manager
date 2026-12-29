@@ -277,7 +277,7 @@ export default async function MemberDetailPage({
       </nav>
 
       {activeTab === 'profile' ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           <div className="space-y-6">
             <SectionCard title={t('personalTitle')} icon={IdCard}>
               <dl className="space-y-3.5">
@@ -382,7 +382,7 @@ export default async function MemberDetailPage({
       ) : null}
 
       {activeTab === 'family' ? (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           <div className="space-y-6">
             {isJunior ? (
               <SectionCard

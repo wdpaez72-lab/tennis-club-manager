@@ -102,7 +102,7 @@ export default async function DashboardPage() {
         </p>
       </header>
 
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-6">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-6">
         {portal ? (
           <Card className="border-primary/25 bg-primary/[0.03] md:col-span-2 xl:col-span-3">
             <CardHeader>
@@ -227,7 +227,7 @@ export default async function DashboardPage() {
           <CardDescription>{t('nextPhasesDescription')}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {upcomingModules.map(({ icon: Icon, label }) => (
               <div
                 key={label}

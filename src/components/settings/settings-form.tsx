@@ -81,7 +81,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
         />
       </FieldShell>
 
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
         <FieldShell id="contactEmail" label={t('contactEmailLabel')} error={errors.contactEmail}>
           <Input
             id="contactEmail"
@@ -112,7 +112,7 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
 
       <div className="space-y-4 rounded-lg border border-border bg-muted/30 p-4">
         <p className="text-sm font-medium">{t('sectionsRules')}</p>
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <FieldShell
             id="bookingHorizonDays"
             label={t('bookingHorizonLabel')}

@@ -29,7 +29,7 @@ export function InviteStaffForm({ roleOptions }: { roleOptions: StaffRoleOption[
 
   return (
     <form action={formAction} className="space-y-4" noValidate>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="staff-invite-email">{t('inviteEmailLabel')}</Label>
           <Input

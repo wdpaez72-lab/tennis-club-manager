@@ -61,9 +61,9 @@ export default async function ProfilePage() {
           </CardContent>
         </Card>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           {self ? (
-            <Card>
+            <Card className="min-w-0">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">
@@ -122,7 +122,7 @@ export default async function ProfilePage() {
             </Card>
           ) : null}
 
-          <Card>
+          <Card className="min-w-0">
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-secondary text-primary">

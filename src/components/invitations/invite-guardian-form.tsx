@@ -28,7 +28,7 @@ export function InviteGuardianForm({ memberId }: { memberId: string }) {
     <form action={formAction} className="space-y-4" noValidate>
       <input type="hidden" name="memberId" value={memberId} />
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="guardian-invite-email">{t('guardianEmailLabel')}</Label>
           <Input

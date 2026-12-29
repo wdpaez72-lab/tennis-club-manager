@@ -143,7 +143,7 @@ export default async function SettingsPage() {
         </p>
       </header>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
         <div className="space-y-6">
           <Card>
             <CardHeader>
@@ -277,7 +277,7 @@ export default async function SettingsPage() {
               <CardDescription>{t('notificationsDescription')}</CardDescription>
             </CardHeader>
             <CardContent>
-              <ul className="grid gap-2.5 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                 {channels.map((channel) => (
                   <li
                     key={channel.key}

@@ -141,7 +141,7 @@ export default async function InvitationsPage({
           <form
             method="get"
             action="/invitations"
-            className="grid gap-3 sm:grid-cols-2 lg:grid-cols-12"
+            className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12"
           >
             <div className="space-y-2 sm:col-span-2 lg:col-span-5">
               <Label htmlFor="invitations-q">{t('searchLabel')}</Label>
