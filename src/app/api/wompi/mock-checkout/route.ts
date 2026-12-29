@@ -1,6 +1,7 @@
 import { eq } from 'drizzle-orm';
 import { wompiTransactions } from '@/db/schema';
 import { getDb } from '@/lib/db';
+import { checkRateLimit, getClientIpFromHeaders } from '@/modules/auth/rate-limit';
 import {
   computeWompiEventChecksum,
   getPaymentGateway,
@@ -21,6 +22,22 @@ export async function GET(request: Request): Promise<Response> {
   const gateway = getPaymentGateway();
   if (gateway.provider !== 'mock') {
     return Response.json({ error: 'NOT_FOUND' }, { status: 404 });
+  }
+  const rateLimit = checkRateLimit(
+    `wompi-mock-checkout:${getClientIpFromHeaders(request.headers)}`,
+    {
+      limit: 120,
+      windowMs: 60_000,
+    },
+  );
+  if (!rateLimit.allowed) {
+    return Response.json(
+      { error: 'RATE_LIMITED' },
+      {
+        status: 429,
+        headers: { 'retry-after': String(Math.max(1, Math.ceil(rateLimit.retryAfterMs / 1000))) },
+      },
+    );
   }
   const url = new URL(request.url);
   const reference = url.searchParams.get('reference')?.trim() ?? '';

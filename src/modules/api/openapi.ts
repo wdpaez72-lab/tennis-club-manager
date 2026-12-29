@@ -2948,6 +2948,25 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/system/status': {
+      get: {
+        tags: ['Sistema'],
+        operationId: 'getSystemStatus',
+        summary:
+          'Estado operativo para administradores: cola de trabajos y fallidos recientes, entregas, webhooks de Wompi, proveedores e infraestructura (settings:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/SystemStatusResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+    },
     '/api/v1/notifications': {
       get: {
         tags: ['Notificaciones'],
@@ -5251,6 +5270,35 @@ export const openApiDocument = {
       DashboardResponse: {
         type: 'object',
         properties: { data: { type: 'object', properties: { dashboard: { type: 'object' } } } },
+      },
+      SystemStatusResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              status: {
+                type: 'object',
+                properties: {
+                  generatedAt: { type: 'string', format: 'date-time' },
+                  jobs: {
+                    type: 'object',
+                    properties: {
+                      total: { type: 'integer' },
+                      counts: { type: 'object' },
+                      oldestQueuedAt: { type: ['string', 'null'], format: 'date-time' },
+                      recentFailed: { type: 'array', items: { type: 'object' } },
+                    },
+                  },
+                  deliveries: { type: 'object' },
+                  webhooks: { type: 'object' },
+                  providers: { type: 'object' },
+                  infrastructure: { type: 'object' },
+                },
+              },
+            },
+          },
+        },
       },
       Notification: {
         type: 'object',

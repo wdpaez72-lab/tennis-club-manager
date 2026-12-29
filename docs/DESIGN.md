@@ -1,6 +1,6 @@
 # Tennis Club Manager — Product & Technical Design
 
-**Status:** Approved (2026-12-28)
+**Status:** Approved (2026-12-28) · Implemented through Phase 7 — Hardening & launch (2026-12-29); production provisioning and provider credentials are operator follow-ups documented in [`docs/RUNBOOK.md`](./RUNBOOK.md)
 **Date:** 2026-12-28
 **Owner:** William Páez (`wdpaez72-lab`)
 

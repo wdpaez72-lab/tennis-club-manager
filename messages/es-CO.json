@@ -17,7 +17,8 @@
     "inviteLinkLabel": "Enlace de invitación",
     "copyLink": "Copiar enlace",
     "copied": "Enlace copiado",
-    "inviteLinkHelp": "Este enlace es de un solo uso y vence en 7 días. Compártelo por WhatsApp, correo o en persona; por seguridad no se volverá a mostrar."
+    "inviteLinkHelp": "Este enlace es de un solo uso y vence en 7 días. Compártelo por WhatsApp, correo o en persona; por seguridad no se volverá a mostrar.",
+    "skipToContent": "Saltar al contenido principal"
   },
   "Roles": {
     "admin": "Administrador",
@@ -171,7 +172,8 @@
     "validationError": "Revisa los campos marcados.",
     "sectionsOrganizations": "Datos del club",
     "sectionsRules": "Reglas operativas",
-    "reminderLeadLabel": "Recordatorio de reservas y clases (horas antes)"
+    "reminderLeadLabel": "Recordatorio de reservas y clases (horas antes)",
+    "systemStatusLink": "Estado del sistema"
   },
   "Members": {
     "metaTitle": "Miembros",
@@ -1933,7 +1935,8 @@
       "saved": "Preferencias guardadas correctamente.",
       "enabledAria": "Recibir {category} por {channel}",
       "matrixTitle": "Canales por categoría"
-    }
+    },
+    "filterLabel": "Filtrar notificaciones"
   },
   "Announcements": {
     "metaTitle": "Anuncios",
@@ -2062,5 +2065,59 @@
       "whatsapp": "WhatsApp",
       "sms": "SMS"
     }
+  },
+  "System": {
+    "metaTitle": "Estado del sistema",
+    "title": "Estado del sistema",
+    "subtitle": "Monitoreo operativo del club: cola de trabajos, entregas de notificaciones, webhooks de pagos y proveedores configurados.",
+    "backToSettings": "Volver a ajustes",
+    "generatedAt": "Generado el {date}",
+    "jobsTitle": "Cola de trabajos",
+    "jobsSubtitle": "Trabajos en segundo plano procesados por el worker (cobranza, pagos, recordatorios, notificaciones y lista de espera).",
+    "jobStatus": {
+      "queued": "En cola",
+      "running": "En ejecución",
+      "completed": "Completados",
+      "failed": "Fallidos"
+    },
+    "oldestQueued": "Trabajo en cola más antiguo: {date}",
+    "failedJobsTitle": "Trabajos fallidos",
+    "failedJobsDescription": "Últimos trabajos que agotaron sus reintentos y requieren revisión.",
+    "noFailedJobs": "No hay trabajos fallidos.",
+    "columns": {
+      "type": "Tipo",
+      "attempts": "Intentos",
+      "error": "Último error",
+      "updatedAt": "Actualizado"
+    },
+    "deliveriesTitle": "Entregas de notificaciones",
+    "deliveriesDescription": "Resultado acumulado de los envíos por todos los canales.",
+    "deliveryStatus": {
+      "queued": "En cola",
+      "sent": "Enviados",
+      "skipped": "Omitidos",
+      "failed": "Fallidos",
+      "dead": "Descartados"
+    },
+    "openDeliveryLog": "Abrir registro de entregas",
+    "webhooksTitle": "Webhooks de Wompi",
+    "webhooksDescription": "Eventos recibidos en las últimas 24 horas y firmas inválidas.",
+    "webhooksLast24h": "Eventos (24 h)",
+    "webhooksInvalidLast24h": "Firmas inválidas (24 h)",
+    "openWompi": "Ver pagos en línea",
+    "providersTitle": "Proveedores de notificación",
+    "providersDescription": "Canales externos configurados por variables de entorno. Los no configurados omiten sus envíos.",
+    "providers": {
+      "email": "Correo electrónico",
+      "whatsapp": "WhatsApp",
+      "sms": "SMS"
+    },
+    "ready": "Configurado",
+    "notReady": "No configurado",
+    "infrastructureTitle": "Infraestructura",
+    "infrastructureDescription": "Almacenamiento de archivos y pasarela de pagos en línea.",
+    "storageLabel": "Almacenamiento",
+    "paymentGatewayLabel": "Pasarela de pagos",
+    "healthHint": "El estado de salud público está disponible en /api/health (base de datos y latencia)."
   }
 }

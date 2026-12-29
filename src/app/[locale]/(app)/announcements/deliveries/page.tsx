@@ -218,7 +218,12 @@ export default async function NotificationDeliveriesPage({
           </p>
           <Card className="min-w-0">
             <CardContent className="min-w-0 p-0">
-              <div className="w-full overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={t('title')}
+                className="w-full overflow-x-auto"
+              >
                 <table data-testid="deliveries-table" className="w-full min-w-[54rem] text-sm">
                   <thead>
                     <tr className="border-b border-border text-left text-xs tracking-wide text-muted-foreground uppercase">

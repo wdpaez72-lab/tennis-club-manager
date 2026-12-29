@@ -81,7 +81,7 @@ export default async function NotificationsPage({
         </div>
       </header>
 
-      <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t('title')}>
+      <nav className="flex flex-wrap items-center gap-2" aria-label={t('filterLabel')}>
         <Link
           href="/notifications"
           className={buttonVariants({
@@ -102,7 +102,7 @@ export default async function NotificationsPage({
         >
           {t('filterUnread')}
         </Link>
-      </div>
+      </nav>
 
       {result.items.length === 0 ? (
         <Card>

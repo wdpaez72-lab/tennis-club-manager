@@ -1,6 +1,6 @@
 # Tennis Club Manager — Implementation Plan
 
-**Status:** Ready for execution (design approved 2026-12-28)
+**Status:** Phases 0–7 implemented (latest: Phase 7 — Hardening & launch, 2026-12-29). Repository deliverables are complete and verified locally/CI; operator-owned production provisioning (hosting account, managed PostgreSQL/S3, DNS/TLS, real Wompi/email/WhatsApp/SMS credentials, first production seed and UAT sign-off) is tracked in `docs/RUNBOOK.md`, `docs/SECURITY.md` and `docs/UAT_CHECKLIST.md`.
 **Date:** 2026-12-28
 **Companion design:** [`docs/DESIGN.md`](./DESIGN.md)
 
@@ -406,6 +406,8 @@ This plan turns `DESIGN.md` into vertical, shippable phases. Every phase leaves 
 ## 10. Phase 7 — Hardening & launch
 
 **Goal:** production-ready deployment with verified backups, security review, accessibility/mobile polish, and a documented runbook.
+
+> **Delivery status (2026-12-29):** repository-side tasks are complete — ADRs (`docs/adr/0001`–`0006`, hosting decision + alternatives), multi-target `Dockerfile` (`web`/`worker`/`migrate`, built and smoke-tested locally against PostgreSQL 17), `docker-compose.prod.yml`, GHCR image publishing workflow, `db:backup`/`db:restore` scripts with a successful local restore drill (checksum + row-count verification, recorded in `docs/RUNBOOK.md`), `ops:preflight`, CSRF guard + API/webhook rate limits + security headers (CSP/HSTS/others) + magic-byte upload checks + webhook body limits, structured logs/request IDs/error webhook, admin observability (`/settings/system`, `/api/v1/system/status`, `/api/health` latency), indexes migration `0007` and legacy-job cleanup `0008`, axe accessibility scans + tablet Playwright project, `docs/SECURITY.md`, `docs/RUNBOOK.md`, `docs/UAT_CHECKLIST.md`, updated README/AGENTS/DESIGN. **Operator-owned before go-live:** create the production URL and managed services, configure real secrets/providers, run the first production migrate + seed, execute the documented backup/restore drill on the managed database, and complete the UAT checklist with the club owner.
 
 ### Tasks
 

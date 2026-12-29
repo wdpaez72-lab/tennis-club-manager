@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import {
+  Activity,
   Bell,
   Building2,
   CircleDollarSign,
@@ -136,11 +137,22 @@ export default async function SettingsPage() {
 
   return (
     <div className="space-y-6 lg:space-y-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('title')}</h1>
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {t('subtitle')}
-        </p>
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{t('title')}</h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {t('subtitle')}
+          </p>
+        </div>
+        {canManage ? (
+          <Link
+            href="/settings/system"
+            className={buttonVariants({ variant: 'outline', className: 'w-fit shrink-0' })}
+          >
+            <Activity className="size-4" aria-hidden="true" />
+            {t('systemStatusLink')}
+          </Link>
+        ) : null}
       </header>
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">

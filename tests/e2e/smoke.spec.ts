@@ -62,8 +62,9 @@ test.describe('Phase 0 smoke', () => {
 
     await expectNoHorizontalOverflow(page);
 
-    // Mobile layout-specific sanity: the form fits 375px and fields are reachable.
-    if (isMobileProject(testInfo)) {
+    // Phone-width layout sanity (375px project only): the form fits and fields are reachable.
+    const phoneViewport = testInfo.project.use.viewport;
+    if (phoneViewport && phoneViewport.width <= 375) {
       const emailBox = await page.getByLabel('Correo electrónico').boundingBox();
       expect(emailBox).not.toBeNull();
       expect(emailBox!.x).toBeGreaterThanOrEqual(0);

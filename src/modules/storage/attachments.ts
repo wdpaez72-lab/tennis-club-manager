@@ -2,6 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import { attachments } from '@/db/schema';
 import { getDb, type DbExecutor } from '@/lib/db';
 import { NotFoundError, ValidationError } from '@/lib/errors';
+import { matchesDeclaredAttachmentType } from '@/lib/file-signatures';
 import { isUuid } from '@/lib/validation';
 import { assertSafeStorageKey } from './keys';
 import { getStorage, type SignedUrlOptions } from './index';
@@ -56,6 +57,13 @@ export async function uploadAttachment(
   if (input.data.byteLength > MAX_ATTACHMENT_BYTES) {
     throw new ValidationError('El archivo supera el tamaño máximo permitido (5 MB).', [
       { path: 'file', message: 'El archivo no puede superar 5 MB.' },
+    ]);
+  }
+  // Never trust the browser-declared MIME type alone: the bytes must start
+  // with the signature of the declared format (JPEG/PNG/WebP/PDF).
+  if (!matchesDeclaredAttachmentType(contentType, input.data)) {
+    throw new ValidationError('El contenido del archivo no coincide con el tipo declarado.', [
+      { path: 'file', message: 'Sube un archivo JPG, PNG, WebP o PDF válido.' },
     ]);
   }
 

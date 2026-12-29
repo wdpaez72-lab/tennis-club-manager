@@ -75,6 +75,7 @@ export const wompiTransactions = pgTable(
       table.wompiTransactionId,
     ),
     index('wompi_transactions_org_invoice_idx').on(table.organizationId, table.invoiceId),
+    index('wompi_transactions_org_created_idx').on(table.organizationId, table.createdAt),
     index('wompi_transactions_org_status_idx').on(
       table.organizationId,
       table.status,

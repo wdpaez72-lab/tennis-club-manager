@@ -168,7 +168,8 @@ test.describe('Phase 2 memberships, billing and payments', () => {
     await page.getByRole('button', { name: 'Crear plan' }).click();
     await expect(page).toHaveURL(/\/plans\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(planName);
-    await page.goto('/plans');
+    // Filter by the unique plan name so the assertion is independent of older plans in dev databases.
+    await page.goto(`/plans?q=${encodeURIComponent(planName)}`);
     await expect(page.locator('main').getByText(planName, { exact: true })).toBeVisible();
     await expect(page.locator('main')).toContainText('180.000');
     await expectNoHorizontalOverflow(page);
@@ -187,7 +188,8 @@ test.describe('Phase 2 memberships, billing and payments', () => {
     await page.getByRole('button', { name: 'Crear descuento' }).click();
     await expect(page).toHaveURL(/\/discounts\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1 })).toContainText(discountName);
-    await page.goto('/discounts');
+    // Filter by the unique discount name so the assertion does not depend on older dev data.
+    await page.goto(`/discounts?q=${encodeURIComponent(discountName)}`);
     await expect(page.locator('main').getByText(discountName, { exact: true })).toBeVisible();
     await expect(page.locator('main')).toContainText('50 %');
     await expectNoHorizontalOverflow(page);

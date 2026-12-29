@@ -34,10 +34,12 @@ describe('GET /api/health', () => {
       data: {
         status: 'ok',
         database: 'up',
+        databaseLatencyMs: expect.any(Number),
         version: expect.any(String),
         timestamp: expect.any(String),
       },
     });
+    expect(body.data.databaseLatencyMs).toBeGreaterThanOrEqual(0);
     expect(Number.isNaN(Date.parse(body.data.timestamp))).toBe(false);
   });
 });

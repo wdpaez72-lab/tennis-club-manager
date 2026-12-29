@@ -32,6 +32,14 @@ export default defineConfig({
       },
     },
     {
+      name: 'tablet-768',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 768, height: 1024 },
+        hasTouch: true,
+      },
+    },
+    {
       name: 'mobile-375',
       use: {
         ...devices['Pixel 7'],
@@ -53,6 +61,9 @@ export default defineConfig({
       // E2E uses the local simulated Wompi checkout (no external network).
       PAYMENT_GATEWAY: process.env.PAYMENT_GATEWAY ?? 'mock',
       APP_URL: process.env.APP_URL ?? baseURL,
+      // The suite signs in many times from one loopback IP; relax auth rate
+      // limits for the test server only (`ops:preflight` rejects this in production).
+      E2E_RELAX_RATE_LIMITS: process.env.E2E_RELAX_RATE_LIMITS ?? 'true',
     },
   },
 });

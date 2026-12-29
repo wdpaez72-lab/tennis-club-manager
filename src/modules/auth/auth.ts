@@ -16,6 +16,9 @@ import { sendPasswordResetForUser } from '@/modules/notifications/password-reset
  */
 export function createAuth() {
   const env = getServerEnv();
+  // Automated E2E suites sign in many times from one loopback IP; the flag is
+  // rejected in production by `ops:preflight` and must never be set there.
+  const relaxRateLimits = process.env.E2E_RELAX_RATE_LIMITS === 'true';
 
   return betterAuth({
     appName: 'Tennis Club Manager',
@@ -71,10 +74,10 @@ export function createAuth() {
       // so local/dev and non-production deployments are throttled too.
       enabled: env.NODE_ENV === 'production',
       window: 60,
-      max: 120,
+      max: relaxRateLimits ? 5_000 : 120,
       customRules: {
-        '/sign-in/email': { window: 60, max: 10 },
-        '/sign-up/email': { window: 60, max: 5 },
+        '/sign-in/email': { window: 60, max: relaxRateLimits ? 500 : 10 },
+        '/sign-up/email': { window: 60, max: relaxRateLimits ? 500 : 5 },
       },
     },
     advanced: {

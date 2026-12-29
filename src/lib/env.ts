@@ -74,6 +74,8 @@ const serverEnvSchema = z.object({
   SMS_AUTH_TOKEN: z.string().min(1).optional(),
   SMS_FROM_NUMBER: z.string().min(1).optional(),
   SMS_API_BASE: z.string().url().default('https://api.twilio.com'),
+  /** Optional JSON webhook (Slack/Discord/custom) that receives unhandled error reports. */
+  ERROR_REPORTING_WEBHOOK_URL: z.string().url().optional(),
 });
 
 const serverEnvObjectSchema = serverEnvSchema.superRefine((env, ctx) => {

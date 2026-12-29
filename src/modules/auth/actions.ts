@@ -8,8 +8,11 @@ import { checkRateLimit, getClientIpFromHeaders, resetRateLimit } from './rate-l
 import type { LoginActionState } from './action-state';
 
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
-const LOGIN_MAX_PER_ACCOUNT = 8;
-const LOGIN_MAX_PER_IP = 20;
+// `E2E_RELAX_RATE_LIMITS=true` is only set by the Playwright web server (many
+// scripted logins from loopback); `ops:preflight` rejects it in production.
+const RELAX_RATE_LIMITS = process.env.E2E_RELAX_RATE_LIMITS === 'true';
+const LOGIN_MAX_PER_ACCOUNT = RELAX_RATE_LIMITS ? 500 : 8;
+const LOGIN_MAX_PER_IP = RELAX_RATE_LIMITS ? 2_000 : 20;
 
 /**
  * Login server action used by the web form. Thin wrapper: validates input,

@@ -1,0 +1,89 @@
+# Reference single-host production stack: PostgreSQL 17 + web + worker + a
+# one-shot migration service. Suitable for a small VPS or as a blueprint for a
+# container PaaS (see docs/adr/0001-hosting-and-deployment.md and docs/RUNBOOK.md).
+#
+# Usage:
+#   cp .env.production.example .env.production   # then edit secrets/URLs
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate
+#   docker compose -f docker-compose.prod.yml --env-file .env.production run --rm migrate \
+#     npx tsx scripts/seed.ts
+#
+# Managed PostgreSQL and S3-compatible storage are recommended for real
+# production (see the ADR): remove the `db` service and point DATABASE_URL /
+# STORAGE_DRIVER=s3/* at your providers.
+name: tennis-club-manager
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tennis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.production}
+      POSTGRES_DB: ${POSTGRES_DB:-tennis_club}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-tennis} -d ${POSTGRES_DB:-tennis_club}']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # Not published on the host: only web/worker/migrate talk to it over the compose network.
+    expose:
+      - '5432'
+
+  migrate:
+    build:
+      context: .
+      target: migrate
+    env_file: .env.production
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tennis}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tennis_club}
+      DATABASE_SSL: 'false'
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: 'no'
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tennis}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tennis_club}
+      DATABASE_SSL: 'false'
+    ports:
+      - '${WEB_PORT:-3000}:3000'
+    volumes:
+      - attachments:/app/.storage
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  worker:
+    build:
+      context: .
+      target: worker
+    restart: unless-stopped
+    env_file: .env.production
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-tennis}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-tennis_club}
+      DATABASE_SSL: 'false'
+    volumes:
+      - attachments:/app/.storage
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  pgdata:
+  attachments:

@@ -175,6 +175,7 @@ test.describe('Phase 3 classes, calendar and bookings', () => {
     await page.locator('#facility-fee').fill('50000');
     await page.getByRole('button', { name: 'Crear instalación' }).click();
     await expect(page).toHaveURL(/\/facilities\/[0-9a-f-]{36}$/);
+    const facilityId = /\/facilities\/([0-9a-f-]{36})$/.exec(page.url())![1]!;
     await page.goto('/facilities');
     await expect(page.locator('main').getByText(facilityName, { exact: true })).toBeVisible();
     await expectNoHorizontalOverflow(page);
@@ -343,6 +344,8 @@ test.describe('Phase 3 classes, calendar and bookings', () => {
     // 12. Staff bookings list shows the confirmed booking and the coach's attendance is visible to admin.
     await navigateViaMenu(page, testInfo, 'Reservas');
     await expect(page).toHaveURL(/\/bookings$/);
+    // Filter by this run's unique facility so the assertion is independent of older dev data.
+    await page.goto(`/bookings?facilityId=${facilityId}`);
     await expect(
       page
         .locator('main ul li')

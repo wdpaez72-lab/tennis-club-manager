@@ -6,7 +6,7 @@ import { getCurrentSession } from '@/modules/auth/session';
 import { getOrganizationBrandSafe } from '@/modules/organizations/branding';
 import { LoginForm } from '@/components/auth/login-form';
 import { TennisBallMark } from '@/components/brand/tennis-ball-mark';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader } from '@/components/ui/card';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('Auth');
@@ -45,9 +45,9 @@ export default async function LoginPage() {
           <span className="text-lg font-semibold tracking-tight">{appName}</span>
         </div>
         <div className="relative max-w-lg space-y-6">
-          <h1 className="text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl">
+          <p className="text-4xl leading-tight font-semibold tracking-tight text-balance xl:text-5xl">
             {t('brandHeadline')}
-          </h1>
+          </p>
           <p className="text-base leading-relaxed text-sidebar-foreground/80">
             {t('brandDescription')}
           </p>
@@ -79,7 +79,9 @@ export default async function LoginPage() {
           </div>
           <Card className="gap-5 border-border/80 py-7 shadow-xl shadow-primary/5">
             <CardHeader>
-              <CardTitle className="text-2xl">{t('loginTitle')}</CardTitle>
+              <h1 className="text-2xl leading-snug font-semibold tracking-tight">
+                {t('loginTitle')}
+              </h1>
               <CardDescription>{t('loginSubtitle')}</CardDescription>
             </CardHeader>
             <CardContent>

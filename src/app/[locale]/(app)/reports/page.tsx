@@ -322,7 +322,12 @@ export default async function ReportsPage({
               <CardTitle className="text-base">{t('byPeriod')}</CardTitle>
             </CardHeader>
             <CardContent className="min-w-0">
-              <div className="w-full overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={t('byPeriod')}
+                className="w-full overflow-x-auto"
+              >
                 <table
                   data-testid="report-income-by-period"
                   className="w-full min-w-[34rem] text-sm"
@@ -380,7 +385,12 @@ export default async function ReportsPage({
                 <CardTitle className="text-base">{t('byChargeType')}</CardTitle>
               </CardHeader>
               <CardContent className="min-w-0">
-                <div className="w-full overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('byChargeType')}
+                  className="w-full overflow-x-auto"
+                >
                   <table
                     data-testid="report-income-by-charge-type"
                     className="w-full min-w-[20rem] text-sm"
@@ -426,7 +436,12 @@ export default async function ReportsPage({
                 <CardTitle className="text-base">{t('byMethod')}</CardTitle>
               </CardHeader>
               <CardContent className="min-w-0">
-                <div className="w-full overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('byMethod')}
+                  className="w-full overflow-x-auto"
+                >
                   <table
                     data-testid="report-income-by-method"
                     className="w-full min-w-[20rem] text-sm"
@@ -503,7 +518,12 @@ export default async function ReportsPage({
               <CardTitle className="text-base">{t('receivablesList')}</CardTitle>
             </CardHeader>
             <CardContent className="min-w-0">
-              <div className="w-full overflow-x-auto">
+              <div
+                tabIndex={0}
+                role="region"
+                aria-label={t('receivablesList')}
+                className="w-full overflow-x-auto"
+              >
                 <table
                   data-testid="report-receivables-list"
                   className="w-full min-w-[46rem] text-sm"
@@ -585,7 +605,12 @@ export default async function ReportsPage({
                 <CardTitle className="text-base">{t('expensesByCategory')}</CardTitle>
               </CardHeader>
               <CardContent className="min-w-0">
-                <div className="w-full overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('expensesByCategory')}
+                  className="w-full overflow-x-auto"
+                >
                   <table
                     data-testid="report-expenses-by-category"
                     className="w-full min-w-[20rem] text-sm"
@@ -632,7 +657,12 @@ export default async function ReportsPage({
                 <CardTitle className="text-base">{t('expensesByMethod')}</CardTitle>
               </CardHeader>
               <CardContent className="min-w-0">
-                <div className="w-full overflow-x-auto">
+                <div
+                  tabIndex={0}
+                  role="region"
+                  aria-label={t('expensesByMethod')}
+                  className="w-full overflow-x-auto"
+                >
                   <table
                     data-testid="report-expenses-by-method"
                     className="w-full min-w-[20rem] text-sm"

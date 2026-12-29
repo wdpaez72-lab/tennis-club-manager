@@ -158,7 +158,6 @@ export default async function InvoicesPage({
               <li key={invoice.id}>
                 <Link
                   href={`/invoices/${invoice.id}`}
-                  aria-label={t('viewAria', { number: invoice.number })}
                   className="block min-w-0 rounded-xl border border-border bg-card transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
                 >
                   <div className="flex min-w-0 flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">

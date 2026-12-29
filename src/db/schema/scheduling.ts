@@ -323,6 +323,11 @@ export const bookings = pgTable(
   (table) => [
     index('bookings_org_starts_idx').on(table.organizationId, table.startsAt),
     index('bookings_org_member_idx').on(table.organizationId, table.memberId),
+    index('bookings_org_member_starts_idx').on(
+      table.organizationId,
+      table.memberId,
+      table.startsAt,
+    ),
     index('bookings_org_facility_idx').on(table.organizationId, table.facilityId),
     check('bookings_price_non_negative', sql`${table.priceCents} >= 0`),
     check('bookings_time_range', sql`${table.endsAt} > ${table.startsAt}`),

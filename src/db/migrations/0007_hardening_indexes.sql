@@ -1,0 +1,2 @@
+CREATE INDEX "wompi_transactions_org_created_idx" ON "wompi_transactions" USING btree ("organization_id","created_at");--> statement-breakpoint
+CREATE INDEX "bookings_org_member_starts_idx" ON "bookings" USING btree ("organization_id","member_id","starts_at");

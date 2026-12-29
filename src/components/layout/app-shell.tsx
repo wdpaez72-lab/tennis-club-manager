@@ -232,6 +232,13 @@ export function AppShell({
 
   return (
     <div className="min-h-dvh bg-background">
+      {/* Keyboard users can jump straight to the page content. */}
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-lg focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-foreground focus:shadow-lg focus:ring-2 focus:ring-ring/60 focus:outline-none"
+      >
+        {tc('skipToContent')}
+      </a>
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-40 hidden w-[17rem] flex-col bg-sidebar text-sidebar-foreground lg:flex">
         <div className="flex h-16 items-center gap-3 px-5">
@@ -335,9 +342,9 @@ export function AppShell({
               <button
                 type="button"
                 onClick={() => setAccountOpen(true)}
-                aria-label={t('account')}
                 className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:outline-none"
               >
+                <span className="sr-only">{t('account')}</span>
                 <span aria-hidden="true">{initials}</span>
               </button>
             </div>
@@ -365,7 +372,11 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto w-full max-w-7xl flex-1 px-4 pt-5 pb-28 focus:outline-none sm:px-6 lg:px-8 lg:pt-8 lg:pb-12"
+        >
           {children}
         </main>
       </div>

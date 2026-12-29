@@ -1,0 +1,27 @@
+# Dependencies and build output are produced inside the image
+node_modules
+.next
+.npm
+# Never bake local env files or secrets into images
+.env
+.env.*
+!.env.example
+!.env.test.example
+# Local runtime data and backups
+.storage
+.storage-test
+backups
+# VCS, CI, docs and test artefacts are not needed to build/run the app
+.git
+.github
+docs
+tests
+test-results
+playwright-report
+coverage
+*.log
+*.tsbuildinfo
+Dockerfile
+docker-compose*.yml
+README.md
+AGENTS.md
