@@ -19,7 +19,7 @@ import {
 } from '@/lib/errors';
 import { isUuid } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
-import { enqueueJob } from '@/modules/jobs/service';
+import { emitPaymentReceipt } from '@/modules/notifications/events';
 import { requireStaffPermission, type BillingActor } from '@/modules/memberships/access';
 import { buildSystemBillingActor } from './billing';
 import { allocateDocumentNumber } from './documents';
@@ -492,17 +492,18 @@ export async function applyGatewayTransaction(
         and(eq(wompiTransactions.id, row.id), eq(wompiTransactions.organizationId, organizationId)),
       );
 
-    await enqueueJob(tx, {
-      organizationId,
-      type: 'notification.payment_receipt',
-      payload: {
-        paymentId: payment.id,
-        memberId: payment.memberId,
-        receiptNumber: payment.receiptNumber,
-        amountCents: payment.amountCents,
-        template: 'payment_receipt',
-      },
-      dedupeKey: `payment-receipt:${payment.id}`,
+    const [wompiMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(and(eq(members.id, payment.memberId), eq(members.organizationId, organizationId)))
+      .limit(1);
+    await emitPaymentReceipt(tx, actor, {
+      memberId: payment.memberId,
+      memberName: `${wompiMember?.firstName ?? ''} ${wompiMember?.lastName ?? ''}`.trim(),
+      paymentId: payment.id,
+      receiptNumber: payment.receiptNumber,
+      amountCents: payment.amountCents,
+      method: payment.method,
     });
     await logAudit(
       actor,
@@ -980,17 +981,18 @@ export async function resolveWompiMismatch(
       )
       .returning();
     if (!updated) throw new NotFoundError(TX_NOT_FOUND);
-    await enqueueJob(tx, {
-      organizationId: ctx.organizationId,
-      type: 'notification.payment_receipt',
-      payload: {
-        paymentId: payment.id,
-        memberId: payment.memberId,
-        receiptNumber: payment.receiptNumber,
-        amountCents: payment.amountCents,
-        template: 'payment_receipt',
-      },
-      dedupeKey: `payment-receipt:${payment.id}`,
+    const [resolvedMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(and(eq(members.id, payment.memberId), eq(members.organizationId, ctx.organizationId)))
+      .limit(1);
+    await emitPaymentReceipt(tx, ctx, {
+      memberId: payment.memberId,
+      memberName: `${resolvedMember?.firstName ?? ''} ${resolvedMember?.lastName ?? ''}`.trim(),
+      paymentId: payment.id,
+      receiptNumber: payment.receiptNumber,
+      amountCents: payment.amountCents,
+      method: payment.method,
     });
     await logAudit(
       ctx,

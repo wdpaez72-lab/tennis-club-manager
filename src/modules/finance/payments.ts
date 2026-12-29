@@ -5,7 +5,7 @@ import { getDb, type DbExecutor, type Transaction } from '@/lib/db';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isUuid, parseInput } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
-import { enqueueJob } from '@/modules/jobs/service';
+import { emitPaymentReceipt } from '@/modules/notifications/events';
 import { requireStaffPermission, type BillingActor } from '@/modules/memberships/access';
 import { planPaymentAllocations } from './calculations';
 import { allocateDocumentNumber } from './documents';
@@ -271,17 +271,20 @@ export async function recordPayment(
       allocations = allocated.allocations;
       creditCents = allocated.creditCents;
 
-      await enqueueJob(tx, {
-        organizationId: ctx.organizationId,
-        type: 'notification.payment_receipt',
-        payload: {
-          paymentId: payment.id,
-          memberId: payment.memberId,
-          receiptNumber: payment.receiptNumber,
-          amountCents: payment.amountCents,
-          template: 'payment_receipt',
-        },
-        dedupeKey: `payment-receipt:${payment.id}`,
+      const [paidMember] = await tx
+        .select({ firstName: members.firstName, lastName: members.lastName })
+        .from(members)
+        .where(
+          and(eq(members.id, payment.memberId), eq(members.organizationId, ctx.organizationId)),
+        )
+        .limit(1);
+      await emitPaymentReceipt(tx, ctx, {
+        memberId: payment.memberId,
+        memberName: `${paidMember?.firstName ?? ''} ${paidMember?.lastName ?? ''}`.trim(),
+        paymentId: payment.id,
+        receiptNumber: payment.receiptNumber,
+        amountCents: payment.amountCents,
+        method: payment.method,
       });
     }
 
@@ -358,17 +361,20 @@ export async function confirmPayment(ctx: BillingActor, paymentId: string): Prom
       today,
     });
 
-    await enqueueJob(tx, {
-      organizationId: ctx.organizationId,
-      type: 'notification.payment_receipt',
-      payload: {
-        paymentId: confirmed.id,
-        memberId: confirmed.memberId,
-        receiptNumber: confirmed.receiptNumber,
-        amountCents: confirmed.amountCents,
-        template: 'payment_receipt',
-      },
-      dedupeKey: `payment-receipt:${confirmed.id}`,
+    const [confirmedMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(
+        and(eq(members.id, confirmed.memberId), eq(members.organizationId, ctx.organizationId)),
+      )
+      .limit(1);
+    await emitPaymentReceipt(tx, ctx, {
+      memberId: confirmed.memberId,
+      memberName: `${confirmedMember?.firstName ?? ''} ${confirmedMember?.lastName ?? ''}`.trim(),
+      paymentId: confirmed.id,
+      receiptNumber: confirmed.receiptNumber,
+      amountCents: confirmed.amountCents,
+      method: confirmed.method,
     });
 
     await logAudit(

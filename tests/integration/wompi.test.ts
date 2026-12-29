@@ -3,8 +3,9 @@ import { and, count, eq } from 'drizzle-orm';
 import { POST as webhookPOST } from '@/app/api/wompi/webhook/route';
 import {
   auditLogs,
-  jobs,
   members,
+  notificationDeliveries,
+  notifications,
   paymentAllocations,
   paymentWebhookEvents,
   payments,
@@ -250,16 +251,28 @@ describe('Wompi checkout, webhook and reconciliation', () => {
     const summary = await getMemberAccountSummary(db(), adminCtx.organizationId, a.member.id);
     expect(summary).toEqual({ outstandingCents: 0, creditCents: 0, balanceCents: 0 });
 
-    const receiptJobs = await db()
+    const receiptNotifications = await db()
       .select()
-      .from(jobs)
+      .from(notifications)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.payment_receipt'),
+          eq(notifications.organizationId, adminCtx.organizationId),
+          eq(notifications.eventKey, 'payment_receipt'),
         ),
       );
-    expect(receiptJobs).toHaveLength(1);
+    expect(receiptNotifications).toHaveLength(1);
+    expect(receiptNotifications[0]).toMatchObject({ category: 'billing', readAt: null });
+    expect(receiptNotifications[0]!.data).toMatchObject({
+      link: expect.stringMatching(/^\/payments\/.+\/receipt$/),
+    });
+    const receiptDeliveries = await db()
+      .select()
+      .from(notificationDeliveries)
+      .where(eq(notificationDeliveries.notificationId, receiptNotifications[0]!.id));
+    expect(receiptDeliveries.map((row) => [row.channel, row.status]).sort()).toEqual([
+      ['email', 'skipped'],
+      ['in_app', 'sent'],
+    ]);
     const actions = (await db().select().from(auditLogs)).map((row) => row.action);
     expect(actions).toEqual(expect.arrayContaining(['wompi.payment_approved', 'payment.confirm']));
 
@@ -288,8 +301,14 @@ describe('Wompi checkout, webhook and reconciliation', () => {
     expect(second.body.result).toBe('already_processed');
     expect(await db().select().from(payments)).toHaveLength(1);
     expect(
-      await db().select().from(jobs).where(eq(jobs.type, 'notification.payment_receipt')),
+      await db().select().from(notifications).where(eq(notifications.eventKey, 'payment_receipt')),
     ).toHaveLength(1);
+    expect(
+      await db()
+        .select()
+        .from(notificationDeliveries)
+        .where(eq(notificationDeliveries.templateKey, 'payment_receipt')),
+    ).toHaveLength(2);
     expect(await db().select().from(paymentAllocations)).toHaveLength(1);
 
     // Return page status is served from our ledger and scoped to the member.

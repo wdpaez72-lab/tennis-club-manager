@@ -12,7 +12,7 @@ import { getDateKeyInTimeZone } from '@/lib/dates';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import { isUuid, parseInput } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
-import { enqueueJob } from '@/modules/jobs/service';
+import { emitInvoiceIssued } from '@/modules/notifications/events';
 import { requireStaffPermission, type BillingActor } from '@/modules/memberships/access';
 import { addDaysToDateOnly } from '@/modules/memberships/schedule';
 import {
@@ -387,17 +387,20 @@ export async function createInvoiceRecord(
       .limit(1);
     if (refreshed) invoice = refreshed;
 
-    await enqueueJob(tx, {
-      organizationId: input.organizationId,
-      type: 'notification.invoice_issued',
-      payload: {
-        invoiceId: invoice.id,
-        memberId: invoice.memberId,
-        number: invoice.number,
-        totalCents: invoice.totalCents,
-        template: 'invoice_issued',
-      },
-      dedupeKey: `invoice-issued:${invoice.id}`,
+    const [invoiceMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(
+        and(eq(members.id, invoice.memberId), eq(members.organizationId, input.organizationId)),
+      )
+      .limit(1);
+    await emitInvoiceIssued(tx, input.actor, {
+      memberId: invoice.memberId,
+      memberName: `${invoiceMember?.firstName ?? ''} ${invoiceMember?.lastName ?? ''}`.trim(),
+      invoiceId: invoice.id,
+      invoiceNumber: invoice.number,
+      totalCents: invoice.totalCents,
+      dueDate: invoice.dueDate,
     });
   }
 
@@ -560,17 +563,18 @@ export async function issueInvoice(ctx: BillingActor, invoiceId: string): Promis
     const [row] = await tx.select().from(invoices).where(eq(invoices.id, locked.id)).limit(1);
     if (!row) throw new NotFoundError(NOT_FOUND_MESSAGE);
 
-    await enqueueJob(tx, {
-      organizationId: ctx.organizationId,
-      type: 'notification.invoice_issued',
-      payload: {
-        invoiceId: row.id,
-        memberId: row.memberId,
-        number: row.number,
-        totalCents: row.totalCents,
-        template: 'invoice_issued',
-      },
-      dedupeKey: `invoice-issued:${row.id}`,
+    const [issueMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(and(eq(members.id, row.memberId), eq(members.organizationId, ctx.organizationId)))
+      .limit(1);
+    await emitInvoiceIssued(tx, ctx, {
+      memberId: row.memberId,
+      memberName: `${issueMember?.firstName ?? ''} ${issueMember?.lastName ?? ''}`.trim(),
+      invoiceId: row.id,
+      invoiceNumber: row.number,
+      totalCents: row.totalCents,
+      dueDate: row.dueDate,
     });
     await logAudit(
       ctx,

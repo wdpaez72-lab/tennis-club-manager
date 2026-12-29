@@ -16,6 +16,7 @@ import {
   LayoutDashboard,
   LogOut,
   Mail,
+  Megaphone,
   Menu,
   Percent,
   ReceiptText,
@@ -26,6 +27,7 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react';
+import { NotificationBell } from '@/components/notifications/notification-bell';
 import { Link, usePathname } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -52,6 +54,7 @@ export type ShellNavIcon =
   | 'payments'
   | 'expenses'
   | 'reports'
+  | 'announcements'
   | 'billing'
   | 'programs'
   | 'classes'
@@ -72,6 +75,7 @@ export type ShellNavHref =
   | '/payments'
   | '/expenses'
   | '/reports'
+  | '/announcements'
   | '/billing'
   | '/programs'
   | '/classes'
@@ -95,6 +99,8 @@ export interface AppShellProps {
   initials: string;
   roleLabels: string[];
   navItems: ShellNavItem[];
+  /** Unread in-app notifications for the signed-in user (rendered in the bell badge). */
+  notificationUnreadCount: number;
 }
 
 const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
@@ -108,6 +114,7 @@ const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
   payments: CreditCard,
   expenses: ReceiptText,
   reports: BarChart3,
+  announcements: Megaphone,
   billing: RefreshCcw,
   programs: BookOpen,
   classes: GraduationCap,
@@ -215,6 +222,7 @@ export function AppShell({
   initials,
   roleLabels,
   navItems,
+  notificationUnreadCount,
 }: AppShellProps) {
   const t = useTranslations('Nav');
   const tc = useTranslations('Common');
@@ -322,14 +330,17 @@ export function AppShell({
               </span>
             </Link>
 
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              aria-label={t('account')}
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:outline-none"
-            >
-              <span aria-hidden="true">{initials}</span>
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <NotificationBell initialUnreadCount={notificationUnreadCount} />
+              <button
+                type="button"
+                onClick={() => setAccountOpen(true)}
+                aria-label={t('account')}
+                className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:ring-offset-2 focus-visible:outline-none"
+              >
+                <span aria-hidden="true">{initials}</span>
+              </button>
+            </div>
           </div>
         </header>
 
@@ -343,6 +354,7 @@ export function AppShell({
             ))}
           </div>
           <div className="flex items-center gap-2.5">
+            <NotificationBell initialUnreadCount={notificationUnreadCount} />
             <span className="text-sm text-muted-foreground">{userName}</span>
             <span
               className="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground"

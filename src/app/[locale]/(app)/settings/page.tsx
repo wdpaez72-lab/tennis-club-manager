@@ -311,6 +311,7 @@ export default async function SettingsPage() {
                     cancellationWindowHours: settings.cancellationWindowHours,
                     waitlistOfferExpiryHours: settings.waitlistOfferExpiryHours,
                     gracePeriodDays: settings.gracePeriodDays,
+                    reminderLeadHours: settings.reminderLeadHours,
                   }}
                 />
               </CardContent>

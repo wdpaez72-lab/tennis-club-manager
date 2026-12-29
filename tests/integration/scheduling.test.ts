@@ -7,8 +7,9 @@ import {
   enrollments,
   invoiceLines,
   invoices,
-  jobs,
   members,
+  notificationDeliveries,
+  notifications,
   programSessions,
   programs,
   resourceBlocks,
@@ -358,16 +359,18 @@ describe('enrollments, capacity and waitlist', () => {
     const futureCount = futureSessions.filter((s) => s.endsAt.getTime() > Date.now()).length;
     expect(memberBlocksA).toHaveLength(futureCount);
     expect(futureCount).toBeGreaterThanOrEqual(2);
-    const jobsRows = await db()
+    const enrollmentNotifications = await db()
       .select()
-      .from(jobs)
+      .from(notifications)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.enrollment_confirmed'),
+          eq(notifications.organizationId, adminCtx.organizationId),
+          eq(notifications.eventKey, 'enrollment_confirmed'),
         ),
       );
-    expect(jobsRows).toHaveLength(1);
+    expect(enrollmentNotifications).toHaveLength(1);
+    expect(enrollmentNotifications[0]).toMatchObject({ category: 'scheduling', readAt: null });
+    expect(enrollmentNotifications[0]!.title).toContain(program.name);
 
     // Duplicate enrollment and coach attempts are rejected.
     await expect(enrollMember(a.ctx!, { programId: program.id })).rejects.toBeInstanceOf(
@@ -437,16 +440,27 @@ describe('enrollments, capacity and waitlist', () => {
     const entryC = await entryStatus(waitC.id);
     expect(entryC.status).toBe('offered');
     expect(entryC.offerExpiresAt).toBeInstanceOf(Date);
-    const offerJobs = await db()
+    const offerNotifications = await db()
       .select()
-      .from(jobs)
+      .from(notifications)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.waitlist_offer'),
+          eq(notifications.organizationId, adminCtx.organizationId),
+          eq(notifications.eventKey, 'waitlist_offer'),
         ),
       );
-    expect(offerJobs).toHaveLength(1);
+    expect(offerNotifications).toHaveLength(1);
+    expect(offerNotifications[0]!.category).toBe('waitlist');
+    expect(offerNotifications[0]!.title).toContain(program.name);
+    // The in-app delivery is recorded as sent at creation time.
+    const offerDeliveries = await db()
+      .select()
+      .from(notificationDeliveries)
+      .where(eq(notificationDeliveries.notificationId, offerNotifications[0]!.id));
+    expect(offerDeliveries.map((row) => [row.channel, row.status]).sort()).toEqual([
+      ['email', 'skipped'],
+      ['in_app', 'sent'],
+    ]);
 
     // Accepting the offer converts it into an enrollment (with charge) atomically.
     const acceptedEnrollment = await acceptWaitlistOffer(c.ctx!, waitC.id);
@@ -733,16 +747,18 @@ describe('bookings, staff blocks and conflict prevention', () => {
       .from(resourceBlocks)
       .where(and(eq(resourceBlocks.sourceType, 'booking'), eq(resourceBlocks.sourceId, winner.id)));
     expect(winningBlocks.map((row) => row.resourceType).sort()).toEqual(['facility', 'member']);
-    const bookingJobs = await db()
+    const bookingNotifications = await db()
       .select()
-      .from(jobs)
+      .from(notifications)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.booking_confirmed'),
+          eq(notifications.organizationId, adminCtx.organizationId),
+          eq(notifications.eventKey, 'booking_confirmed'),
         ),
       );
-    expect(bookingJobs).toHaveLength(1);
+    expect(bookingNotifications).toHaveLength(1);
+    expect(bookingNotifications[0]!.category).toBe('scheduling');
+    expect(bookingNotifications[0]!.body).toContain('reserva de cancha');
 
     // Cancelling the winning booking releases the slot so the other member can book it.
     const winnerActor = winnerIndex === 0 ? a : b;
@@ -800,17 +816,18 @@ describe('bookings, staff blocks and conflict prevention', () => {
         durationMinutes: 60,
       }),
     ).rejects.toBeInstanceOf(ForbiddenError);
-    // Pending booking confirmation/cancellation notifications.
-    const cancelJobs = await db()
+    // Booking cancellation notification.
+    const cancelNotifications = await db()
       .select()
-      .from(jobs)
+      .from(notifications)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.booking_cancelled'),
+          eq(notifications.organizationId, adminCtx.organizationId),
+          eq(notifications.eventKey, 'booking_cancelled'),
         ),
       );
-    expect(cancelJobs).toHaveLength(1);
+    expect(cancelNotifications).toHaveLength(1);
+    expect(cancelNotifications[0]!.body).toContain('cancelada');
 
     // Horizon rule: members are blocked beyond 14 days; staff with bookings:override can override with a reason.
     const farStarts = at(addDaysToDateOnly(today, 20), '10:00');

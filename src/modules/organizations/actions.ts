@@ -14,6 +14,7 @@ const EDITABLE_FIELDS = [
   'cancellationWindowHours',
   'waitlistOfferExpiryHours',
   'gracePeriodDays',
+  'reminderLeadHours',
 ] as const;
 
 /**

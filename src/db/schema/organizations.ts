@@ -66,6 +66,8 @@ export const organizationSettings = pgTable('organization_settings', {
   /** Default booking slot length in minutes (used by the booking pickers). */
   slotMinutes: integer('slot_minutes').notNull().default(60),
   gracePeriodDays: integer('grace_period_days').notNull().default(5),
+  /** How many hours before a booking/session the reminder notification is sent. */
+  reminderLeadHours: integer('reminder_lead_hours').notNull().default(24),
   notificationChannels: jsonb('notification_channels')
     .$type<NotificationChannels>()
     .notNull()

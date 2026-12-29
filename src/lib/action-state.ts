@@ -14,6 +14,12 @@ export interface FormActionState {
   redirectUrl?: string;
   /** Stable error code (e.g. `INVITATION_EXPIRED`, `LAST_ADMIN`) for branch-specific UI. */
   code?: string;
+  /** Announcement composer preview: resolved recipient count. */
+  recipientCount?: number;
+  /** Announcement composer preview: a few sample recipient names. */
+  previewNames?: string[];
+  /** Which composer action produced this state (`preview`, `draft`, `send`). */
+  intent?: 'preview' | 'draft' | 'send';
 }
 
 export const initialFormActionState: FormActionState = { status: 'idle' };

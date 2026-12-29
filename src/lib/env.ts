@@ -52,6 +52,28 @@ const serverEnvSchema = z.object({
     .enum(['true', 'false'])
     .default('true')
     .transform((value) => value === 'true'),
+  // Notification providers (Phase 6). Every channel is optional: missing
+  // credentials leave the channel unconfigured and its deliveries are recorded
+  // as `skipped` with a visible reason instead of failing.
+  EMAIL_PROVIDER: z.enum(['resend', 'ses']).optional(),
+  EMAIL_FROM: z.string().min(3).optional(),
+  EMAIL_REPLY_TO: z.string().email().optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
+  RESEND_API_BASE: z.string().url().default('https://api.resend.com'),
+  AWS_ACCESS_KEY_ID: z.string().min(1).optional(),
+  AWS_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  AWS_SESSION_TOKEN: z.string().min(1).optional(),
+  AWS_REGION: z.string().min(2).default('us-east-1'),
+  SES_API_BASE: z.string().url().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().min(1).optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().min(1).optional(),
+  WHATSAPP_TEMPLATE_NAME: z.string().min(1).default('club_notification'),
+  WHATSAPP_API_VERSION: z.string().min(1).default('v20.0'),
+  WHATSAPP_API_BASE: z.string().url().default('https://graph.facebook.com'),
+  SMS_ACCOUNT_SID: z.string().min(1).optional(),
+  SMS_AUTH_TOKEN: z.string().min(1).optional(),
+  SMS_FROM_NUMBER: z.string().min(1).optional(),
+  SMS_API_BASE: z.string().url().default('https://api.twilio.com'),
 });
 
 const serverEnvObjectSchema = serverEnvSchema.superRefine((env, ctx) => {

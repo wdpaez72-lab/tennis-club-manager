@@ -33,6 +33,11 @@ export const openApiDocument = {
       name: 'Finanzas',
       description: 'Gastos del club, reportes financieros, exportaciones y panel por rol',
     },
+    {
+      name: 'Notificaciones',
+      description:
+        'Bandeja de notificaciones, preferencias de canales, anuncios del personal y registro de entregas',
+    },
   ],
   paths: {
     '/api/health': {
@@ -2943,6 +2948,336 @@ export const openApiDocument = {
         },
       },
     },
+    '/api/v1/notifications': {
+      get: {
+        tags: ['Notificaciones'],
+        operationId: 'listNotifications',
+        summary:
+          'Bandeja del usuario autenticado (más recientes primero) con contador de no leídas',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          {
+            name: 'unread',
+            in: 'query',
+            schema: { type: 'string', enum: ['1', 'true'] },
+            description: 'Solo notificaciones sin leer',
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/NotificationListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/notifications/unread-count': {
+      get: {
+        tags: ['Notificaciones'],
+        operationId: 'getUnreadNotificationCount',
+        summary: 'Contador de notificaciones sin leer (para la campana)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/UnreadCountResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/notifications/read-all': {
+      post: {
+        tags: ['Notificaciones'],
+        operationId: 'markAllNotificationsRead',
+        summary: 'Marca todas las notificaciones del usuario como leídas',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ReadAllResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+        },
+      },
+    },
+    '/api/v1/notifications/{id}/read': {
+      post: {
+        tags: ['Notificaciones'],
+        operationId: 'markNotificationRead',
+        summary: 'Marca una notificación propia como leída (idempotente)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/NotificationResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/notification-preferences': {
+      get: {
+        tags: ['Notificaciones'],
+        operationId: 'getNotificationPreferences',
+        summary: 'Matriz efectiva de preferencias del usuario (notifications:manage_own)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/NotificationPreferencesResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      put: {
+        tags: ['Notificaciones'],
+        operationId: 'updateNotificationPreferences',
+        summary:
+          'Actualiza preferencias/consentimiento del usuario (canales no esenciales y opt-in WhatsApp/SMS)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/NotificationPreferencesInput' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/NotificationPreferencesResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/announcements': {
+      get: {
+        tags: ['Notificaciones'],
+        operationId: 'listAnnouncements',
+        summary: 'Historial de anuncios del club (announcements:send)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AnnouncementListResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+        },
+      },
+      post: {
+        tags: ['Notificaciones'],
+        operationId: 'createAnnouncement',
+        summary: 'Crea un borrador de anuncio (announcements:send)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': { schema: { $ref: '#/components/schemas/AnnouncementInput' } },
+          },
+        },
+        responses: {
+          '201': {
+            description: 'Creado',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/AnnouncementResponse' } },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/announcements/preview': {
+      post: {
+        tags: ['Notificaciones'],
+        operationId: 'previewAnnouncementAudience',
+        summary: 'Resuelve una audiencia a cantidad de destinatarios y nombres de ejemplo',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/AnnouncementAudienceInput' },
+            },
+          },
+        },
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AnnouncementPreviewResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/announcements/{id}/send': {
+      post: {
+        tags: ['Notificaciones'],
+        operationId: 'sendAnnouncement',
+        summary:
+          'Envía un borrador: crea notificaciones y entregas por destinatario y audita el envío',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/AnnouncementSendResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '404': {
+            description: 'No encontrado o fuera de alcance',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '409': {
+            description: 'Conflicto con el estado actual del recurso',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
+    '/api/v1/notification-deliveries': {
+      get: {
+        tags: ['Notificaciones'],
+        operationId: 'listNotificationDeliveries',
+        summary:
+          'Registro de entregas por canal/estado con contadores y estado de proveedores (settings:manage)',
+        security: [{ cookieAuth: [] }, { bearerAuth: [] }],
+        parameters: [
+          ...[
+            { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1 } },
+            {
+              name: 'pageSize',
+              in: 'query',
+              schema: { type: 'integer', minimum: 1, maximum: 100 },
+            },
+          ],
+          {
+            name: 'channel',
+            in: 'query',
+            schema: { type: 'string', enum: ['in_app', 'email', 'whatsapp', 'sms'] },
+          },
+          {
+            name: 'status',
+            in: 'query',
+            schema: { type: 'string', enum: ['queued', 'sent', 'failed', 'skipped', 'dead'] },
+          },
+        ],
+        responses: {
+          '200': {
+            description: 'OK',
+            content: {
+              'application/json': {
+                schema: { $ref: '#/components/schemas/NotificationDeliveryLogResponse' },
+              },
+            },
+          },
+          '401': { $ref: '#/components/responses/Unauthorized' },
+          '403': { $ref: '#/components/responses/Forbidden' },
+          '422': {
+            description: 'Validación fallida',
+            content: {
+              'application/json': { schema: { $ref: '#/components/schemas/ApiErrorResponse' } },
+            },
+          },
+        },
+      },
+    },
   },
   components: {
     securitySchemes: {
@@ -4916,6 +5251,226 @@ export const openApiDocument = {
       DashboardResponse: {
         type: 'object',
         properties: { data: { type: 'object', properties: { dashboard: { type: 'object' } } } },
+      },
+      Notification: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          organizationId: { type: 'string', format: 'uuid' },
+          userId: { type: 'string' },
+          eventKey: { type: 'string' },
+          category: {
+            type: 'string',
+            enum: ['account', 'billing', 'scheduling', 'waitlist', 'announcements'],
+          },
+          title: { type: 'string' },
+          body: { type: 'string' },
+          data: { type: 'object' },
+          readAt: { type: ['string', 'null'], format: 'date-time' },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      NotificationResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: { notification: { $ref: '#/components/schemas/Notification' } },
+          },
+        },
+      },
+      NotificationListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: { type: 'array', items: { $ref: '#/components/schemas/Notification' } },
+              unreadCount: { type: 'integer' },
+            },
+          },
+          meta: { type: 'object' },
+        },
+      },
+      UnreadCountResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { unreadCount: { type: 'integer' } } } },
+      },
+      ReadAllResponse: {
+        type: 'object',
+        properties: { data: { type: 'object', properties: { updated: { type: 'integer' } } } },
+      },
+      NotificationPreferenceEntry: {
+        type: 'object',
+        properties: {
+          category: { type: 'string' },
+          channel: { type: 'string', enum: ['in_app', 'email', 'whatsapp', 'sms'] },
+          enabled: { type: 'boolean' },
+          editable: { type: 'boolean' },
+        },
+      },
+      NotificationPreferencesResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              preferences: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NotificationPreferenceEntry' },
+              },
+            },
+          },
+        },
+      },
+      NotificationPreferencesInput: {
+        type: 'object',
+        required: ['preferences'],
+        properties: {
+          preferences: {
+            type: 'array',
+            minItems: 1,
+            items: {
+              type: 'object',
+              required: ['category', 'channel', 'enabled'],
+              properties: {
+                category: { type: 'string' },
+                channel: { type: 'string', enum: ['in_app', 'email', 'whatsapp', 'sms'] },
+                enabled: { type: 'boolean' },
+              },
+            },
+          },
+        },
+      },
+      AnnouncementAudience: {
+        type: 'object',
+        description:
+          'Selectores OR-ed: todo el club, roles, programas (inscritos activos) o miembros específicos (con acudientes).',
+        properties: {
+          all: { type: 'boolean' },
+          roles: { type: 'array', items: { type: 'string' } },
+          programIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+          memberIds: { type: 'array', items: { type: 'string', format: 'uuid' } },
+        },
+      },
+      AnnouncementAudienceInput: {
+        type: 'object',
+        required: ['audience'],
+        properties: { audience: { $ref: '#/components/schemas/AnnouncementAudience' } },
+      },
+      AnnouncementInput: {
+        type: 'object',
+        required: ['title', 'body', 'audience'],
+        properties: {
+          title: { type: 'string', minLength: 3, maxLength: 120 },
+          body: { type: 'string', minLength: 3, maxLength: 2000 },
+          audience: { $ref: '#/components/schemas/AnnouncementAudience' },
+        },
+      },
+      Announcement: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          organizationId: { type: 'string', format: 'uuid' },
+          title: { type: 'string' },
+          body: { type: 'string' },
+          audience: { $ref: '#/components/schemas/AnnouncementAudience' },
+          status: { type: 'string', enum: ['draft', 'sending', 'sent'] },
+          recipientCount: { type: 'integer' },
+          createdByUserId: { type: ['string', 'null'] },
+          createdByName: { type: ['string', 'null'] },
+          sentAt: { type: ['string', 'null'], format: 'date-time' },
+          createdAt: { type: 'string', format: 'date-time' },
+          updatedAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      AnnouncementResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: { announcement: { $ref: '#/components/schemas/Announcement' } },
+          },
+        },
+      },
+      AnnouncementListResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: { type: 'array', items: { $ref: '#/components/schemas/Announcement' } },
+            },
+          },
+          meta: { type: 'object' },
+        },
+      },
+      AnnouncementPreviewResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              preview: {
+                type: 'object',
+                properties: {
+                  recipientCount: { type: 'integer' },
+                  sampleNames: { type: 'array', items: { type: 'string' } },
+                },
+              },
+            },
+          },
+        },
+      },
+      AnnouncementSendResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              announcement: { $ref: '#/components/schemas/Announcement' },
+              notify: { type: 'object' },
+            },
+          },
+        },
+      },
+      NotificationDelivery: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          notificationId: { type: ['string', 'null'], format: 'uuid' },
+          userId: { type: ['string', 'null'] },
+          recipientName: { type: ['string', 'null'] },
+          channel: { type: 'string', enum: ['in_app', 'email', 'whatsapp', 'sms'] },
+          recipient: { type: 'string' },
+          templateKey: { type: 'string' },
+          locale: { type: 'string' },
+          status: { type: 'string', enum: ['queued', 'sent', 'failed', 'skipped', 'dead'] },
+          attempts: { type: 'integer' },
+          maxAttempts: { type: 'integer' },
+          lastError: { type: ['string', 'null'] },
+          providerMessageId: { type: ['string', 'null'] },
+          scheduledAt: { type: 'string', format: 'date-time' },
+          sentAt: { type: ['string', 'null'], format: 'date-time' },
+          createdAt: { type: 'string', format: 'date-time' },
+        },
+      },
+      NotificationDeliveryLogResponse: {
+        type: 'object',
+        properties: {
+          data: {
+            type: 'object',
+            properties: {
+              items: {
+                type: 'array',
+                items: { $ref: '#/components/schemas/NotificationDelivery' },
+              },
+              counts: { type: 'object' },
+              providers: { type: 'object' },
+            },
+          },
+          meta: { type: 'object' },
+        },
       },
     },
   },

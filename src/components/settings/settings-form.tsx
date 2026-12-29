@@ -18,6 +18,7 @@ export interface SettingsFormValues {
   cancellationWindowHours: number;
   waitlistOfferExpiryHours: number;
   gracePeriodDays: number;
+  reminderLeadHours: number;
 }
 
 interface FieldShellProps {
@@ -187,6 +188,25 @@ export function SettingsForm({ defaultValues }: { defaultValues: SettingsFormVal
               required
               aria-invalid={errors.gracePeriodDays ? true : undefined}
               aria-describedby={describedBy('gracePeriodDays')}
+            />
+          </FieldShell>
+          <FieldShell
+            id="reminderLeadHours"
+            label={t('reminderLeadLabel')}
+            error={errors.reminderLeadHours}
+          >
+            <Input
+              id="reminderLeadHours"
+              name="reminderLeadHours"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={168}
+              step={1}
+              defaultValue={defaultValues.reminderLeadHours}
+              required
+              aria-invalid={errors.reminderLeadHours ? true : undefined}
+              aria-describedby={describedBy('reminderLeadHours')}
             />
           </FieldShell>
         </div>

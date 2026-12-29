@@ -3,6 +3,7 @@ import os from 'node:os';
 import { getServerEnv } from '../src/lib/env';
 import { closeDb } from '../src/lib/db';
 import { jobHandlers } from '../src/modules/jobs/handlers';
+import { enqueueDueScheduledJobs } from '../src/modules/jobs/scheduler';
 import {
   claimNextJob,
   completeJob,
@@ -21,6 +22,7 @@ import {
 const env = getServerEnv();
 const workerId = `${os.hostname()}-${process.pid}-${crypto.randomUUID().slice(0, 8)}`;
 const RECOVERY_INTERVAL_MS = 60_000;
+const SCHEDULER_INTERVAL_MS = 60_000;
 
 let shuttingDown = false;
 let wakeFromSleep: (() => void) | undefined;
@@ -91,6 +93,7 @@ async function run(): Promise<void> {
   }
 
   let lastRecoveryAt = Date.now();
+  let lastSchedulerAt = 0;
 
   while (!shuttingDown) {
     try {
@@ -98,6 +101,24 @@ async function run(): Promise<void> {
         const recovered = await recoverStaleJobs({ staleAfterMs: DEFAULT_STALE_AFTER_MS });
         if (recovered > 0) log('info', 'worker.recovered_stale_jobs', { recovered });
         lastRecoveryAt = Date.now();
+      }
+      // Periodic producer: waitlist expiry, booking/session reminders and
+      // invoice due-soon/overdue sweeps (deduped per organization/time bucket).
+      if (Date.now() - lastSchedulerAt >= SCHEDULER_INTERVAL_MS && !shuttingDown) {
+        try {
+          const scheduled = await enqueueDueScheduledJobs();
+          if (scheduled.created > 0) {
+            log('info', 'worker.scheduled_jobs_enqueued', {
+              created: scheduled.created,
+              organizations: scheduled.organizations,
+            });
+          }
+        } catch (error) {
+          log('error', 'worker.scheduler_failed', {
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        lastSchedulerAt = Date.now();
       }
 
       const job = await claimNextJob(workerId);

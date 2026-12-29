@@ -1,6 +1,13 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { and, eq } from 'drizzle-orm';
-import { auditLogs, invitations, jobs, members, users } from '@/db/schema';
+import {
+  auditLogs,
+  invitations,
+  members,
+  notificationDeliveries,
+  notifications,
+  users,
+} from '@/db/schema';
 import { closeDb, getDb } from '@/lib/db';
 import { ForbiddenError, NotFoundError, ValidationError } from '@/lib/errors';
 import {
@@ -96,27 +103,34 @@ describe('member and guardian invitations', () => {
     expect(stored!.tokenHash).toBe(hashInvitationToken(token));
     expect(stored!.tokenHash).not.toContain(token);
 
-    // The invitation email is queued in the transactional outbox.
+    // The invitation email is recorded in the transactional notification outbox
+    // (no in-app inbox row: the invitee has no account yet).
     const queued = await db()
       .select()
-      .from(jobs)
+      .from(notificationDeliveries)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.invitation'),
+          eq(notificationDeliveries.organizationId, adminCtx.organizationId),
+          eq(notificationDeliveries.templateKey, 'invitation'),
         ),
       );
-    const job = queued.find(
-      (j) => (j.payload as { invitationId?: string }).invitationId === created.invitation.id,
+    const delivery = queued.find((row) =>
+      row.dedupeKey.startsWith(`invitation:${created.invitation.id}:`),
     );
-    expect(job).toBeTruthy();
-    expect(job!.payload).toMatchObject({
-      template: 'invitation',
-      to: 'camila.invitada@club.test',
-      kind: 'member',
-      inviteUrl: created.inviteUrl,
-      organizationName: adminCtx.organization.name,
+    expect(delivery).toBeTruthy();
+    expect(delivery).toMatchObject({
+      channel: 'email',
+      recipient: 'camila.invitada@club.test',
+      templateKey: 'invitation',
+      status: 'skipped',
     });
+    expect(delivery!.data).toMatchObject({
+      organizationName: adminCtx.organization.name,
+      roleLabel: 'miembro del club',
+      actionUrl: created.inviteUrl,
+      link: created.inviteUrl,
+    });
+    expect(await db().select().from(notifications)).toHaveLength(0);
 
     // Public info exposes no secrets.
     const info = await getInvitationPublicInfo(token);
@@ -350,20 +364,16 @@ describe('member and guardian invitations', () => {
       status: 404,
       code: 'INVITATION_INVALID',
     });
-    // Resends enqueue a new notification job (dedupe key includes the new hash).
-    const jobCount = await db()
+    // Resends record a new delivery (dedupe key includes the new token hash).
+    const deliveryRows = await db()
       .select()
-      .from(jobs)
-      .where(
-        and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.invitation'),
-        ),
-      );
-    const jobsForInvite = jobCount.filter(
-      (j) => (j.payload as { invitationId?: string }).invitationId === created.invitation.id,
+      .from(notificationDeliveries)
+      .where(eq(notificationDeliveries.organizationId, adminCtx.organizationId));
+    const deliveriesForInvite = deliveryRows.filter((row) =>
+      row.dedupeKey.startsWith(`invitation:${created.invitation.id}:`),
     );
-    expect(jobsForInvite).toHaveLength(2);
+    expect(deliveriesForInvite).toHaveLength(2);
+    expect(new Set(deliveriesForInvite.map((row) => row.dedupeKey)).size).toBe(2);
 
     // Revoke: pending guardian row is removed and acceptance is rejected with 410.
     const revoked = await revokeInvitation(adminCtx, created.invitation.id);

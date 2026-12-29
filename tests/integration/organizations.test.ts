@@ -256,6 +256,7 @@ describe('updateOrganizationSettings', () => {
       cancellationWindowHours: 12,
       waitlistOfferExpiryHours: 6,
       gracePeriodDays: 3,
+      reminderLeadHours: 24,
     });
 
     const invalid = updateOrganizationSettingsSchema.safeParse({
@@ -266,6 +267,7 @@ describe('updateOrganizationSettings', () => {
       cancellationWindowHours: 12,
       waitlistOfferExpiryHours: 6,
       gracePeriodDays: 3,
+      reminderLeadHours: 24,
     });
     expect(invalid.success).toBe(false);
     if (!invalid.success) {
@@ -288,6 +290,7 @@ describe('updateOrganizationSettings', () => {
       cancellationWindowHours: 12,
       waitlistOfferExpiryHours: 6,
       gracePeriodDays: 3,
+      reminderLeadHours: 24,
     });
 
     expect(updated).toMatchObject({
@@ -299,6 +302,7 @@ describe('updateOrganizationSettings', () => {
       cancellationWindowHours: 12,
       waitlistOfferExpiryHours: 6,
       gracePeriodDays: 3,
+      reminderLeadHours: 24,
     });
 
     const [org] = await db()
@@ -360,6 +364,7 @@ describe('updateOrganizationSettings', () => {
         cancellationWindowHours: 24,
         waitlistOfferExpiryHours: 24,
         gracePeriodDays: 5,
+        reminderLeadHours: 24,
       }),
     ).rejects.toMatchObject({ status: 403, code: 'FORBIDDEN' });
 
@@ -384,6 +389,7 @@ describe('updateOrganizationSettings', () => {
         cancellationWindowHours: 24,
         waitlistOfferExpiryHours: 24,
         gracePeriodDays: 5,
+        reminderLeadHours: 24,
       }),
     ).rejects.toBeInstanceOf(ZodError);
 
@@ -411,6 +417,7 @@ describe('updateOrganizationSettings', () => {
       cancellationWindowHours: 24,
       waitlistOfferExpiryHours: 24,
       gracePeriodDays: 5,
+      reminderLeadHours: 24,
     });
 
     const [defaultSettings] = await db()

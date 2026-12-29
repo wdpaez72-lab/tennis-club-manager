@@ -7,6 +7,7 @@ import {
   invoices,
   jobs,
   members,
+  notificationDeliveries,
   subscriptions,
   users,
 } from '@/db/schema';
@@ -567,17 +568,23 @@ describe('subscriptions and billing run', () => {
       .where(eq(subscriptions.id, annualSub.id));
     expect(annualAfter).toMatchObject({ status: 'active', nextInvoiceDate: '2027-01-15' });
 
-    // Notification outbox stubs were queued in the same transaction.
-    const notificationJobs = await db()
+    // Notification outbox: one invoice-issued email delivery per invoiced
+    // member (recorded as skipped while no email provider is configured).
+    const issuedDeliveries = await db()
       .select()
-      .from(jobs)
+      .from(notificationDeliveries)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.invoice_issued'),
+          eq(notificationDeliveries.organizationId, adminCtx.organizationId),
+          eq(notificationDeliveries.templateKey, 'invoice_issued'),
         ),
       );
-    expect(notificationJobs).toHaveLength(2);
+    expect(issuedDeliveries).toHaveLength(2);
+    for (const delivery of issuedDeliveries) {
+      expect(delivery.channel).toBe('email');
+      expect(delivery.status).toBe('skipped');
+      expect(delivery.dedupeKey).toContain('invoice-issued:');
+    }
 
     // Re-running for the same date is a no-op.
     const rerun = await runBilling(financeCtx, { asOfDate: '2026-01-15' });
@@ -908,17 +915,24 @@ describe('invoices, payments, permissions and documents', () => {
       balanceCents: 2_000_000,
     });
 
-    // Notification outbox: one receipt job per confirmed payment.
-    const receiptJobs = await db()
+    // Notification outbox: one receipt delivery per confirmed payment.
+    const receiptDeliveries = await db()
       .select()
-      .from(jobs)
+      .from(notificationDeliveries)
       .where(
         and(
-          eq(jobs.organizationId, adminCtx.organizationId),
-          eq(jobs.type, 'notification.payment_receipt'),
+          eq(notificationDeliveries.organizationId, adminCtx.organizationId),
+          eq(notificationDeliveries.templateKey, 'payment_receipt'),
         ),
       );
-    expect(receiptJobs).toHaveLength(3);
+    // The member has a portal account: each of the 3 payments produces an
+    // in-app delivery (sent) and an email delivery (skipped without provider).
+    expect(receiptDeliveries).toHaveLength(6);
+    expect(new Set(receiptDeliveries.map((row) => row.dedupeKey.split(':')[1])).size).toBe(3);
+    expect([...new Set(receiptDeliveries.map((row) => row.channel))].sort()).toEqual([
+      'email',
+      'in_app',
+    ]);
   });
 
   it('handles pending bank transfers: confirm, void, and payment permissions', async () => {

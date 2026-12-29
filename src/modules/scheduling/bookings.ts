@@ -5,7 +5,7 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { endOfDayInTimeZone, getDateKeyInTimeZone, startOfDayInTimeZone } from '@/lib/dates';
 import { isUuid, parseInput } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
-import { enqueueJob } from '@/modules/jobs/service';
+import { emitBookingCancelled, emitBookingConfirmed } from '@/modules/notifications/events';
 import { createChargeRecord } from '@/modules/finance/charges';
 import { resolveOwnScopeMemberIds } from '@/modules/finance/shared';
 import {
@@ -310,17 +310,14 @@ export async function createBooking(
           .where(eq(bookings.id, booking.id));
       }
 
-      await enqueueJob(tx, {
-        organizationId: ctx.organizationId,
-        type: 'notification.booking_confirmed',
-        payload: {
-          bookingId: booking.id,
-          memberId: member.id,
-          kind: parsed.kind,
-          startsAt: startsAt.toISOString(),
-          template: 'booking_confirmed',
-        },
-        dedupeKey: `booking-confirmed:${booking.id}`,
+      await emitBookingConfirmed(tx, ctx, {
+        memberId: member.id,
+        memberName: `${member.firstName} ${member.lastName}`.trim(),
+        bookingId: booking.id,
+        kind: parsed.kind,
+        startsAt,
+        resourceName: programName ?? facility.name,
+        priceCents,
       });
       await logAudit(
         ctx,
@@ -420,16 +417,27 @@ export async function cancelBooking(
       .returning();
     if (!updated) throw new NotFoundError(BOOKING_NOT_FOUND);
 
-    await enqueueJob(tx, {
-      organizationId: ctx.organizationId,
-      type: 'notification.booking_cancelled',
-      payload: {
-        bookingId: booking.id,
-        memberId: booking.memberId,
-        late,
-        template: 'booking_cancelled',
-      },
-      dedupeKey: `booking-cancelled:${booking.id}`,
+    const [bookingMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(and(eq(members.id, booking.memberId), eq(members.organizationId, ctx.organizationId)))
+      .limit(1);
+    let cancelResourceName = 'Reserva';
+    if (booking.programId) {
+      const program = await findProgram(tx, ctx.organizationId, booking.programId);
+      cancelResourceName = program?.name ?? cancelResourceName;
+    } else if (booking.facilityId) {
+      const facility = await findFacility(tx, ctx.organizationId, booking.facilityId);
+      cancelResourceName = facility?.name ?? cancelResourceName;
+    }
+    await emitBookingCancelled(tx, ctx, {
+      memberId: booking.memberId,
+      memberName: `${bookingMember?.firstName ?? ''} ${bookingMember?.lastName ?? ''}`.trim(),
+      bookingId: booking.id,
+      kind: booking.kind,
+      startsAt: booking.startsAt,
+      resourceName: cancelResourceName,
+      late,
     });
     await logAudit(
       ctx,

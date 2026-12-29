@@ -1,5 +1,11 @@
 import { processBillingJob, processSubscriptionStatusJob } from '@/modules/finance/billing';
 import { processWompiReconcileJob } from '@/modules/finance/wompi';
+import { processNotificationDispatchJob } from '@/modules/notifications/dispatch';
+import {
+  processBookingReminderJob,
+  processInvoiceDueSoonJob,
+  processInvoiceOverdueJob,
+} from '@/modules/notifications/reminders';
 import { processWaitlistExpiryJob } from '@/modules/scheduling/enrollments';
 import type { Job } from './service';
 
@@ -9,10 +15,17 @@ export interface JobHandlerContext {
 
 export type JobHandler = (job: Job, context: JobHandlerContext) => Promise<void>;
 
+function payloadString(payload: Record<string, unknown>, key: string): string | undefined {
+  const value = payload[key];
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined;
+}
+
 /**
- * Registry of background job handlers. Later phases register their handlers
- * here (`billing.run`, `notification.dispatch`, `booking.reminder`,
- * `waitlist.expire_offers`, `wompi.reconcile`, `invoice.overdue`).
+ * Registry of background job handlers. Producers enqueue jobs inside the same
+ * transaction as the domain change (outbox): billing, subscription status,
+ * Wompi reconciliation, notification dispatch/reminders, invoice reminder
+ * sweeps and waitlist offer expiry. Handlers are idempotent because jobs retry
+ * with exponential backoff (`failJob`).
  */
 export const jobHandlers: Record<string, JobHandler> = {
   'system.ping': async (job) => {
@@ -22,32 +35,6 @@ export const jobHandlers: Record<string, JobHandler> = {
         msg: 'job.ping',
         jobId: job.id,
         organizationId: job.organizationId,
-      }),
-    );
-  },
-  /**
-   * Phase 1 invitation outbox hook. Email transport is wired in Phase 6; until
-   * then the job records the pending invitation delivery and staff share the
-   * copyable link from the invitations screen. The invitation URL embeds a
-   * single-use token, so it is never written to logs.
-   */
-  'notification.invitation': async (job) => {
-    const payload = (job.payload ?? {}) as {
-      invitationId?: string;
-      to?: string;
-      kind?: string;
-      template?: string;
-    };
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.invitation.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        invitationId: payload.invitationId,
-        to: payload.to,
-        kind: payload.kind,
-        template: payload.template ?? 'invitation',
       }),
     );
   },
@@ -89,57 +76,79 @@ export const jobHandlers: Record<string, JobHandler> = {
     );
   },
   /**
-   * Phase 2 notification outbox stubs. Email/WhatsApp/SMS transports and
-   * templates arrive in Phase 6; until then the job logs the pending delivery
-   * without exposing member contact data beyond ids.
+   * Notification outbox dispatcher: sends due external deliveries (or the
+   * explicit delivery ids of a retry job) and records sent/skipped/failed/dead
+   * outcomes with retry backoff.
    */
-  'notification.invoice_issued': async (job) => {
-    const payload = (job.payload ?? {}) as {
-      invoiceId?: string;
-      memberId?: string;
-      number?: string;
-      totalCents?: number;
-      template?: string;
-    };
+  'notification.dispatch': async (job) => {
+    const payload = job.payload ?? {};
+    const summary = await processNotificationDispatchJob(job.organizationId, payload);
     console.info(
       JSON.stringify({
         level: 'info',
-        msg: 'notification.invoice_issued.pending_transport',
+        msg: 'job.notification.dispatch',
         jobId: job.id,
         organizationId: job.organizationId,
-        invoiceId: payload.invoiceId,
-        memberId: payload.memberId,
-        number: payload.number,
-        totalCents: payload.totalCents,
-        template: payload.template ?? 'invoice_issued',
-      }),
-    );
-  },
-  'notification.payment_receipt': async (job) => {
-    const payload = (job.payload ?? {}) as {
-      paymentId?: string;
-      memberId?: string;
-      receiptNumber?: string;
-      amountCents?: number;
-      template?: string;
-    };
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.payment_receipt.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        paymentId: payload.paymentId,
-        memberId: payload.memberId,
-        receiptNumber: payload.receiptNumber,
-        amountCents: payload.amountCents,
-        template: payload.template ?? 'payment_receipt',
+        ...summary,
       }),
     );
   },
   /**
-   * Expire overdue waitlist offers and promote the next waiting entry. Safe to
-   * run every few minutes: already-expired offers are skipped idempotently.
+   * Upcoming booking/session reminders: notifies bookings and enrolled members
+   * starting within `reminder_lead_hours` (dedupe keys make reruns idempotent).
+   */
+  'booking.reminder': async (job) => {
+    const payload = job.payload ?? {};
+    const asOf = payloadString(payload, 'now');
+    const result = await processBookingReminderJob(job.organizationId, {
+      now: asOf ? new Date(asOf) : undefined,
+    });
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'job.booking.reminder',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        ...result,
+      }),
+    );
+  },
+  /** Payment-due-soon reminders for open invoices due within the next few days. */
+  'invoice.due_soon': async (job) => {
+    const payload = job.payload ?? {};
+    const result = await processInvoiceDueSoonJob(job.organizationId, {
+      asOfDate: payloadString(payload, 'asOfDate'),
+    });
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'job.invoice.due_soon',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        ...result,
+      }),
+    );
+  },
+  /** Mark past-due open invoices `overdue` (audited) and notify their members. */
+  'invoice.overdue': async (job) => {
+    const payload = job.payload ?? {};
+    const result = await processInvoiceOverdueJob(job.organizationId, {
+      asOfDate: payloadString(payload, 'asOfDate'),
+    });
+    console.info(
+      JSON.stringify({
+        level: 'info',
+        msg: 'job.invoice.overdue',
+        jobId: job.id,
+        organizationId: job.organizationId,
+        ...result,
+      }),
+    );
+  },
+  /**
+   * Expire overdue waitlist offers, notify the expired member and promote the
+   * next waiting entry. Safe to run every few minutes: already-expired offers
+   * are skipped idempotently.
    */
   'waitlist.expire_offers': async (job) => {
     const result = await processWaitlistExpiryJob(job.organizationId);
@@ -168,68 +177,6 @@ export const jobHandlers: Record<string, JobHandler> = {
         jobId: job.id,
         organizationId: job.organizationId,
         ...result,
-      }),
-    );
-  },
-  /** Phase 3 scheduling notification outbox stubs (transport/templates arrive in Phase 6). */
-  'notification.enrollment_confirmed': async (job) => {
-    const payload = (job.payload ?? {}) as Record<string, unknown>;
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.enrollment_confirmed.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        enrollmentId: payload.enrollmentId,
-        memberId: payload.memberId,
-        programId: payload.programId,
-        template: payload.template ?? 'enrollment_confirmed',
-      }),
-    );
-  },
-  'notification.waitlist_offer': async (job) => {
-    const payload = (job.payload ?? {}) as Record<string, unknown>;
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.waitlist_offer.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        entryId: payload.entryId,
-        memberId: payload.memberId,
-        programId: payload.programId,
-        expiresAt: payload.expiresAt,
-        template: payload.template ?? 'waitlist_offer',
-      }),
-    );
-  },
-  'notification.booking_confirmed': async (job) => {
-    const payload = (job.payload ?? {}) as Record<string, unknown>;
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.booking_confirmed.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        bookingId: payload.bookingId,
-        memberId: payload.memberId,
-        kind: payload.kind,
-        template: payload.template ?? 'booking_confirmed',
-      }),
-    );
-  },
-  'notification.booking_cancelled': async (job) => {
-    const payload = (job.payload ?? {}) as Record<string, unknown>;
-    console.info(
-      JSON.stringify({
-        level: 'info',
-        msg: 'notification.booking_cancelled.pending_transport',
-        jobId: job.id,
-        organizationId: job.organizationId,
-        bookingId: payload.bookingId,
-        memberId: payload.memberId,
-        late: payload.late,
-        template: payload.template ?? 'booking_cancelled',
       }),
     );
   },

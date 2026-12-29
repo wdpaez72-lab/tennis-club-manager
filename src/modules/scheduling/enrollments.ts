@@ -11,7 +11,12 @@ import { ConflictError, NotFoundError, ValidationError } from '@/lib/errors';
 import { getDateKeyInTimeZone } from '@/lib/dates';
 import { isUuid, parseInput } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
-import { enqueueJob } from '@/modules/jobs/service';
+import {
+  emitEnrollmentCancelled,
+  emitEnrollmentConfirmed,
+  emitWaitlistOffer,
+  emitWaitlistOfferExpired,
+} from '@/modules/notifications/events';
 import { createChargeRecord } from '@/modules/finance/charges';
 import { resolveOwnScopeMemberIds } from '@/modules/finance/shared';
 import {
@@ -273,17 +278,13 @@ async function createEnrollmentInTx(
     );
   }
 
-  await enqueueJob(tx, {
-    organizationId: ctx.organizationId,
-    type: 'notification.enrollment_confirmed',
-    payload: {
-      enrollmentId: enrollment.id,
-      memberId: member.id,
-      programId: program.id,
-      programName: program.name,
-      template: 'enrollment_confirmed',
-    },
-    dedupeKey: `enrollment-confirmed:${enrollment.id}`,
+  await emitEnrollmentConfirmed(tx, ctx, {
+    memberId: member.id,
+    memberName: `${member.firstName} ${member.lastName}`.trim(),
+    enrollmentId: enrollment.id,
+    programId: program.id,
+    programName: program.name,
+    priceCents: enrollment.priceCents,
   });
 
   await logAudit(
@@ -455,6 +456,21 @@ export async function cancelEnrollment(
       tx,
     );
 
+    const [cancelledMember] = await tx
+      .select({ firstName: members.firstName, lastName: members.lastName })
+      .from(members)
+      .where(
+        and(eq(members.id, enrollment.memberId), eq(members.organizationId, ctx.organizationId)),
+      )
+      .limit(1);
+    await emitEnrollmentCancelled(tx, ctx, {
+      memberId: enrollment.memberId,
+      memberName: `${cancelledMember?.firstName ?? ''} ${cancelledMember?.lastName ?? ''}`.trim(),
+      enrollmentId: updated.id,
+      programId: program.id,
+      programName: program.name,
+    });
+
     if (program.waitlistEnabled) {
       await offerNextWaitlistEntry(tx, ctx, program);
     }
@@ -514,18 +530,18 @@ export async function offerNextWaitlistEntry(
     .returning();
   if (!offered) return null;
 
-  await enqueueJob(tx, {
-    organizationId: ctx.organizationId,
-    type: 'notification.waitlist_offer',
-    payload: {
-      entryId: offered.id,
-      programId: program.id,
-      memberId: offered.memberId,
-      programName: program.name,
-      expiresAt: expiresAt.toISOString(),
-      template: 'waitlist_offer',
-    },
-    dedupeKey: `waitlist-offer:${offered.id}:${expiresAt.getTime()}`,
+  const [offeredMember] = await tx
+    .select({ firstName: members.firstName, lastName: members.lastName })
+    .from(members)
+    .where(and(eq(members.id, offered.memberId), eq(members.organizationId, ctx.organizationId)))
+    .limit(1);
+  await emitWaitlistOffer(tx, ctx, {
+    memberId: offered.memberId,
+    memberName: `${offeredMember?.firstName ?? ''} ${offeredMember?.lastName ?? ''}`.trim(),
+    entryId: offered.id,
+    programId: program.id,
+    programName: program.name,
+    expiresAt,
   });
   await logAudit(
     ctx,
@@ -926,6 +942,19 @@ export async function expireWaitlistOffers(
         { programId: program.id, memberId: entry.memberId, expiredAt: now.toISOString() },
         tx,
       );
+      const [expiredMember] = await tx
+        .select({ firstName: members.firstName, lastName: members.lastName })
+        .from(members)
+        .where(and(eq(members.id, entry.memberId), eq(members.organizationId, ctx.organizationId)))
+        .limit(1);
+      await emitWaitlistOfferExpired(tx, ctx, {
+        memberId: entry.memberId,
+        memberName: `${expiredMember?.firstName ?? ''} ${expiredMember?.lastName ?? ''}`.trim(),
+        entryId: entry.id,
+        programId: program.id,
+        programName: program.name,
+        expiresAt: entry.offerExpiresAt ?? now,
+      });
       expired += 1;
       const next = await offerNextWaitlistEntry(tx, ctx, program);
       if (next) offered += 1;

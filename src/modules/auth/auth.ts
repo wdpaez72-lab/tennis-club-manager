@@ -5,6 +5,7 @@ import { bearer } from 'better-auth/plugins/bearer';
 import { accounts, sessions, users, verifications } from '@/db/schema';
 import { getDb } from '@/lib/db';
 import { getServerEnv } from '@/lib/env';
+import { sendPasswordResetForUser } from '@/modules/notifications/password-reset';
 
 /**
  * Better Auth configuration:
@@ -34,6 +35,21 @@ export function createAuth() {
       enabled: true,
       minPasswordLength: 8,
       autoSignIn: false,
+      // Password reset emails go through the notification outbox (no provider
+      // configured → delivery recorded as skipped, never throwing here).
+      sendResetPassword: async ({ user, url }) => {
+        try {
+          await sendPasswordResetForUser({
+            userId: user.id,
+            name: user.name,
+            email: user.email,
+            locale: (user as { locale?: string | null }).locale ?? null,
+            resetUrl: url,
+          });
+        } catch (error) {
+          console.error('[auth] No se pudo encolar el correo de restablecimiento', error);
+        }
+      },
     },
     user: {
       additionalFields: {

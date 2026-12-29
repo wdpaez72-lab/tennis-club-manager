@@ -5,6 +5,7 @@ import { getInitials } from '@/lib/format';
 import { requireOrgContext, type OrgContext } from '@/modules/organizations/context';
 import type { Permission } from '@/modules/auth/permissions';
 import { getMemberScope, hasClubWideMemberScope } from '@/modules/members/service';
+import { getUnreadNotificationCount } from '@/modules/notifications/service';
 import { logoutAction } from '@/modules/auth/actions';
 import { AppShell, type ShellNavItem } from '@/components/layout/app-shell';
 import { TennisBallMark } from '@/components/brand/tennis-ball-mark';
@@ -46,10 +47,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     throw error;
   }
 
-  const [navT, rolesT, scope] = await Promise.all([
+  const [navT, rolesT, scope, notificationUnreadCount] = await Promise.all([
     getTranslations('Nav'),
     getTranslations('Roles'),
     getMemberScope(ctx),
+    getUnreadNotificationCount(ctx.organizationId, ctx.user.id),
   ]);
   const roleLabels = ctx.roles.map((role) => rolesT(role));
   const has = (permission: Permission) => ctx.permissions.includes(permission);
@@ -86,6 +88,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   if (hasClubWideMemberScope(ctx) && has('reports:view')) {
     navItems.push({ href: '/reports', label: navT('reports'), icon: 'reports' });
   }
+  if (hasClubWideMemberScope(ctx) && has('announcements:send')) {
+    navItems.push({
+      href: '/announcements',
+      label: navT('announcements'),
+      icon: 'announcements',
+    });
+  }
   if (has('invoices:manage') && hasClubWideMemberScope(ctx)) {
     navItems.push({ href: '/billing', label: navT('billing'), icon: 'billing' });
   }
@@ -119,6 +128,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       initials={getInitials(ctx.user.name)}
       roleLabels={roleLabels}
       navItems={navItems}
+      notificationUnreadCount={notificationUnreadCount}
     >
       {children}
     </AppShell>

@@ -50,6 +50,12 @@ export const updateOrganizationSettingsSchema = z.object({
     .int('Debe ser un número entero.')
     .min(0, 'Mínimo 0 días.')
     .max(90, 'Máximo 90 días.'),
+  reminderLeadHours: z.coerce
+    .number({ error: 'Ingresa un número válido.' })
+    .int('Debe ser un número entero.')
+    .min(1, 'Mínimo 1 hora.')
+    .max(168, 'Máximo 168 horas.')
+    .default(24),
 });
 
 export type UpdateOrganizationSettingsInput = z.infer<typeof updateOrganizationSettingsSchema>;
@@ -79,6 +85,7 @@ const AUDITED_FIELDS = [
   'cancellationWindowHours',
   'waitlistOfferExpiryHours',
   'gracePeriodDays',
+  'reminderLeadHours',
 ] as const;
 
 function pickAudited(settings: OrganizationSettings) {

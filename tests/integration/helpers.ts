@@ -7,6 +7,10 @@ import { getAuth } from '@/modules/auth/auth';
 const TRUNCATE_ORDER = [
   'audit_logs',
   'jobs',
+  'notification_deliveries',
+  'notifications',
+  'notification_preferences',
+  'announcements',
   'payment_webhook_events',
   'wompi_transactions',
   'expenses',

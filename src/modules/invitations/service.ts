@@ -22,7 +22,8 @@ import { normalizeEmail, isUuid } from '@/lib/validation';
 import { logAudit } from '@/modules/audit/service';
 import { getAuth } from '@/modules/auth/auth';
 import { isRoleKey, type RoleKey } from '@/modules/auth/permissions';
-import { enqueueJob } from '@/modules/jobs/service';
+import { emitInvitationSent, emitWelcome } from '@/modules/notifications/events';
+import { getOrganizationSettings } from '@/modules/organizations/settings';
 import { requirePermission, type OrgContext } from '@/modules/organizations/context';
 import { memberCategory } from '@/modules/members/validation';
 import type { Member } from '@/modules/members/service';
@@ -226,7 +227,18 @@ function memberToday(ctx: InvitationActor): string {
   return getDateKeyInTimeZone(new Date(), ctx.settings?.timezone ?? DEFAULT_TIME_ZONE);
 }
 
-/** Enqueue the minimal Phase 1 `invitation` notification through the jobs outbox. */
+const INVITATION_ROLE_LABELS: Record<InvitationKind, string> = {
+  member: 'miembro del club',
+  guardian: 'acudiente',
+  staff: 'personal del club',
+};
+
+/**
+ * Create the invitation email delivery (via the notification outbox) inside
+ * the invitation transaction. Invitees have no account yet, so there is no
+ * in-app inbox row; the delivery is queued for the worker or recorded as
+ * skipped when no email provider is configured.
+ */
 async function enqueueInvitationNotification(
   executor: DbExecutor,
   input: {
@@ -242,21 +254,16 @@ async function enqueueInvitationNotification(
     memberName: string | null;
   },
 ): Promise<void> {
-  await enqueueJob(executor, {
+  await emitInvitationSent(executor, {
     organizationId: input.organizationId,
-    type: 'notification.invitation',
-    dedupeKey: `notification.invitation:${input.invitationId}:${input.tokenHash.slice(0, 16)}`,
-    payload: {
-      template: 'invitation',
-      invitationId: input.invitationId,
-      to: input.email,
-      kind: input.kind,
-      locale: input.locale,
-      organizationName: input.organizationName,
-      inviteUrl: input.inviteUrl,
-      expiresAt: input.expiresAt.toISOString(),
-      memberName: input.memberName,
-    },
+    invitationId: input.invitationId,
+    email: input.email,
+    inviteUrl: input.inviteUrl,
+    expiresAt: input.expiresAt,
+    roleLabel: INVITATION_ROLE_LABELS[input.kind] ?? 'miembro del club',
+    recipientName: input.memberName,
+    locale: input.locale,
+    dedupeKey: `invitation:${input.invitationId}:${input.tokenHash.slice(0, 16)}`,
   });
 }
 
@@ -1126,6 +1133,25 @@ export async function acceptInvitation(
           userId,
         },
         tx,
+      );
+
+      const [settings, [createdUser]] = await Promise.all([
+        getOrganizationSettings(locked.organizationId, tx),
+        tx
+          .select({ name: users.name, email: users.email, locale: users.locale })
+          .from(users)
+          .where(eq(users.id, userId))
+          .limit(1),
+      ]);
+      await emitWelcome(
+        tx,
+        { organizationId: locked.organizationId, settings },
+        {
+          userId,
+          name: createdUser?.name ?? parsed.name,
+          email: createdUser?.email ?? locked.email,
+          locale: createdUser?.locale ?? settings.locale,
+        },
       );
 
       return {
