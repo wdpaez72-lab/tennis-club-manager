@@ -9,11 +9,16 @@ import {
 } from '@/lib/money';
 
 describe('currency fraction digits', () => {
-  it('reads fraction digits from Intl for the configured currency', () => {
+  it('uses fixed ISO-style fraction digits independent of ICU display defaults', () => {
+    // COP is stored in centavos even though newer CLDR data displays it with 0 decimals.
     expect(getCurrencyFractionDigits('COP')).toBe(2);
+    expect(getCurrencyFractionDigits('cop')).toBe(2);
+    expect(getCurrencyFractionDigits('USD')).toBe(2);
     expect(getCurrencyFractionDigits('usd')).toBe(2);
     expect(getCurrencyFractionDigits('JPY')).toBe(0);
     expect(getCurrencyFractionDigits('CLP')).toBe(0);
+    expect(getCurrencyFractionDigits('KRW')).toBe(0);
+    expect(getCurrencyFractionDigits('XOF')).toBe(0);
   });
 });
 

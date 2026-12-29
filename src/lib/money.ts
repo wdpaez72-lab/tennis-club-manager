@@ -2,18 +2,41 @@
  * Money helpers. All monetary amounts are stored as integer minor units
  * (centavos for COP) and only converted for display or input parsing.
  */
-const fractionDigitsCache = new Map<string, number>();
 
+/**
+ * Currencies with zero decimal places in ISO 4217. Everything else uses two.
+ *
+ * This is intentionally a fixed table instead of reading
+ * `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`: CLDR 48
+ * (shipped with newer Node/ICU builds) changed the default display digits for
+ * COP to 0, which would silently change how persisted `*_minor` values are
+ * converted depending on the runtime. Storage semantics must not depend on the
+ * ICU version, so the exponent is pinned here. `formatMoney` still uses
+ * `Intl` for locale-aware display.
+ */
+const ZERO_DECIMAL_CURRENCIES = new Set([
+  'BIF',
+  'CLP',
+  'DJF',
+  'GNF',
+  'ISK',
+  'JPY',
+  'KMF',
+  'KRW',
+  'PYG',
+  'RWF',
+  'UGX',
+  'UYI',
+  'VND',
+  'VUV',
+  'XAF',
+  'XOF',
+  'XPF',
+]);
+
+/** Number of decimal places used to convert between major and minor units. */
 export function getCurrencyFractionDigits(currency: string): number {
-  const code = currency.toUpperCase();
-  const cached = fractionDigitsCache.get(code);
-  if (cached !== undefined) return cached;
-
-  const digits =
-    new Intl.NumberFormat('en-US', { style: 'currency', currency: code }).resolvedOptions()
-      .maximumFractionDigits ?? 2;
-  fractionDigitsCache.set(code, digits);
-  return digits;
+  return ZERO_DECIMAL_CURRENCIES.has(currency.toUpperCase()) ? 0 : 2;
 }
 
 function assertMinorUnits(value: number, label = 'amountMinor'): void {
