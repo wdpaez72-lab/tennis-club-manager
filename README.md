@@ -4,7 +4,7 @@ A responsive web application for running a tennis club: members and guardians, m
 
 The product design and phased delivery plan live in [`docs/DESIGN.md`](docs/DESIGN.md) and [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md).
 
-> **Status:** Phase 0 — Foundation is implemented: authentication, organization context, RBAC, audit log, background job queue and worker, Spanish app shell, settings, PWA basics, versioned API conventions, tests and CI. Later phases add members, billing, scheduling, finance and notifications on top of this base.
+> **Status:** Phase 1 — Members & accounts is implemented: staff register adult and junior members, link guardians, invite members/guardians/staff, assign roles and manage invitations; members and guardians sign in to a portal with their own profile and linked juniors. Phase 0 (foundation: authentication, organization context, RBAC, audit log, job queue, app shell, settings, PWA basics) is the base. Later phases add billing, scheduling, finance and notifications.
 
 ## Tech stack
 
@@ -78,9 +78,9 @@ npm run worker:dev
 
 ## Testing
 
-- **Unit tests** (`tests/unit`) cover pure logic: the RBAC permission matrix for all six roles, rate limiter, money and timezone/date helpers, API envelope/error/pagination helpers, job retry backoff and formatting helpers.
-- **Integration tests** (`tests/integration`) run against the database in `TEST_DATABASE_URL` (via `.env.test`), apply migrations once in global setup, then truncate and run the real seed per test file. They cover `/api/health`, `/api/v1/me` (cookie + Bearer), organization/tenant scoping, the multi-role permission union, settings updates with audit logging, seed idempotency, job dedupe/claim/complete/retry/recovery and transaction rollback.
-- **E2E tests** (`tests/e2e`) start the production server (`npm run start`) or reuse a running one locally. They require a migrated and seeded database that matches `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (defaults: `admin@tennisclub.local` / `ChangeMe123!`). Install Chromium once with `npx playwright install chromium`.
+- **Unit tests** (`tests/unit`) cover pure logic: the RBAC permission matrix for all six roles, rate limiter, money and timezone/date helpers, API envelope/error/pagination helpers, job retry backoff, formatting helpers, member age/category validation, invitation tokens and the local storage adapter.
+- **Integration tests** (`tests/integration`) run against the database in `TEST_DATABASE_URL` (via `.env.test`), apply migrations once in global setup, then truncate and run the real seed per test file. They cover `/api/health`, `/api/v1/me` (cookie + Bearer), organization/tenant scoping, the multi-role permission union, settings updates with audit logging, seed idempotency, job dedupe/claim/complete/retry/recovery and transaction rollback, plus member CRUD and isolation, the guardian access matrix, invitation lifecycle (expired/revoked/reused) and role assignment with the last-administrator guard.
+- **E2E tests** (`tests/e2e`) start the production server (`npm run start`) or reuse a running one locally. They require a migrated and seeded database that matches `E2E_ADMIN_EMAIL` / `E2E_ADMIN_PASSWORD` (defaults: `admin@tennisclub.local` / `ChangeMe123!`). Install Chromium once with `npx playwright install chromium`. The members flow creates timestamped records, so it can run repeatedly against the same database.
 
 ```bash
 npm run build
@@ -92,11 +92,12 @@ npm run test:e2e
 ```
 src/
   app/
-    [locale]/            Spanish UI (login, authenticated shell, dashboard, settings)
-    api/                 /api/auth/[...all], /api/health, /api/v1/me, /api/v1/openapi.json
+    [locale]/            Spanish UI: login, invite acceptance, authenticated shell, dashboard,
+                         members, invitations, staff & roles, member portal, settings
+    api/                 /api/auth/[...all], /api/health, /api/storage/[...key], /api/v1/*
   components/            UI primitives, layout shell, forms and brand mark
   db/
-    schema/              Drizzle tables (auth, organizations, RBAC, platform)
+    schema/              Drizzle tables (auth, organizations, RBAC, platform, members, storage)
     migrations/          Generated SQL migrations (committed)
     seed.ts, migrate.ts  Idempotent seed and migration runner
   i18n/                  next-intl routing, navigation and request config
@@ -104,6 +105,10 @@ src/
   modules/
     auth/                Better Auth config, session helpers, permissions, rate limiter, actions
     organizations/       Org context, RBAC enforcement, settings service, actions
+    members/             Member profiles, guardians, access scope, validation, server actions
+    invitations/         Invitation lifecycle, single-use tokens, acceptance, server actions
+    users/               Staff directory and organization-scoped role management
+    storage/             Storage adapter (local filesystem / S3-compatible) and attachments
     jobs/                Queue service, retry backoff, handler registry
     audit/               Audit-log service
     api/                 OpenAPI document
@@ -120,7 +125,12 @@ scripts/                 Seed, migrate and icon generation scripts
 All `/api/v1` endpoints return a stable envelope: `{ "data": ..., "meta"?: ... }` on success and `{ "error": { "code", "message", "details"?, "requestId" } }` on failure. Tenant data is always resolved from the authenticated session (cookie or `Authorization: Bearer <session token>`), never from client-supplied organization IDs.
 
 - `GET /api/health` — liveness/readiness probe including database connectivity.
-- `GET /api/v1/me` — current user, roles, effective permissions and organization summary.
+- `GET /api/v1/me` — current user, roles, effective permissions, organization summary and accessible members (self + linked juniors).
+- `GET/POST /api/v1/members`, `GET/PATCH /api/v1/members/:id` — list/search/filter and manage member profiles (own/junior scope enforced for non-staff).
+- `GET/POST /api/v1/members/:id/guardians`, `DELETE /api/v1/members/:id/guardians/:guardianId` — link, list and unlink guardians of a junior.
+- `GET/POST /api/v1/invitations`, `POST /api/v1/invitations/:id/revoke`, `POST /api/v1/invitations/:id/resend` — member, guardian and staff invitations with single-use hashed tokens.
+- `POST /api/v1/invitations/accept` — public endpoint that creates the account, assigns the role and links the member/guardian.
+- `GET /api/v1/users`, `POST/DELETE /api/v1/users/:id/roles` — staff directory and organization-scoped role assignment (protected against removing the last administrator).
 - `GET /api/v1/openapi.json` — OpenAPI 3.1 contract for the versioned API.
 
 ## Architecture highlights

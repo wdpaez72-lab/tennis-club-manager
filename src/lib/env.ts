@@ -25,6 +25,33 @@ const serverEnvSchema = z.object({
   SEED_ADMIN_PASSWORD: z.string().min(8).default('ChangeMe123!'),
   SEED_ORGANIZATION_NAME: z.string().min(1).default('Club de Tenis'),
   WORKER_POLL_MS: z.coerce.number().int().min(100).default(2000),
+  // Object storage (attachments: member photos, proofs, receipts). Local disk
+  // is the default for dev/tests; production uses S3-compatible storage.
+  STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().min(1).default('.storage'),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).default('us-east-1'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  S3_FORCE_PATH_STYLE: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((value) => value === 'true'),
+});
+
+const serverEnvObjectSchema = serverEnvSchema.superRefine((env, ctx) => {
+  if (env.STORAGE_DRIVER !== 's3') return;
+  const required = ['S3_BUCKET', 'S3_ACCESS_KEY_ID', 'S3_SECRET_ACCESS_KEY'] as const;
+  for (const key of required) {
+    if (!env[key]) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: `${key} es obligatoria cuando STORAGE_DRIVER=s3`,
+      });
+    }
+  }
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
@@ -34,7 +61,7 @@ let cachedEnv: ServerEnv | null = null;
 export function getServerEnv(): ServerEnv {
   if (cachedEnv) return cachedEnv;
 
-  const parsed = serverEnvSchema.safeParse(process.env);
+  const parsed = serverEnvObjectSchema.safeParse(process.env);
   if (!parsed.success) {
     const details = parsed.error.issues
       .map((issue) => `${issue.path.join('.') || '(root)'}: ${issue.message}`)

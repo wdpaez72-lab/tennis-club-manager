@@ -45,6 +45,22 @@ export function getDb(): Database {
   return globalForDb.__tennisDb;
 }
 
+/** Extract the PostgreSQL SQLSTATE from a driver error (including Drizzle wrappers). */
+export function getPgErrorCode(error: unknown): string | undefined {
+  let current: unknown = error;
+  for (let depth = 0; depth < 4 && current && typeof current === 'object'; depth += 1) {
+    const code = (current as { code?: unknown }).code;
+    if (typeof code === 'string' && /^[0-9A-Z]{5}$/.test(code)) return code;
+    current = (current as { cause?: unknown }).cause;
+  }
+  return undefined;
+}
+
+/** True for unique-constraint violations (`23505`), regardless of driver wrapping. */
+export function isUniqueViolation(error: unknown): boolean {
+  return getPgErrorCode(error) === '23505';
+}
+
 /** Run a callback inside a database transaction. */
 export async function withTransaction<T>(fn: (tx: Transaction) => Promise<T>): Promise<T> {
   return getDb().transaction(fn);

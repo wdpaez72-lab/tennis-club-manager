@@ -1,5 +1,20 @@
 /** Small presentation-only formatting helpers (locale-aware). */
 
+/**
+ * Format a calendar-only date string (`YYYY-MM-DD`) for display without any
+ * timezone shift (birth dates, joined dates).
+ */
+export function formatDateOnly(date: string, locale: string): string {
+  const [year, month, day] = date.split('-').map(Number);
+  if (!year || !month || !day) return date;
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  }).format(new Date(Date.UTC(year, month - 1, day)));
+}
+
 /** Initials for avatars: "Ana María" → "AM", "Ana Pérez" → "AP". */
 export function getInitials(name: string, maxLength = 2): string {
   const parts = name.trim().split(/\s+/).filter(Boolean);

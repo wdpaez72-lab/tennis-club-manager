@@ -10,6 +10,7 @@ import {
   Coins,
   ExternalLink,
   Globe,
+  IdCard,
   Languages,
   ShieldCheck,
   Sparkles,
@@ -20,6 +21,7 @@ import {
 import { Link } from '@/i18n/navigation';
 import { formatLongDateInTimeZone, getHourInTimeZone } from '@/lib/dates';
 import { requirePageOrgContext } from '@/modules/organizations/page-context';
+import { listAccessibleMembers } from '@/modules/members/service';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -82,6 +84,8 @@ export default async function DashboardPage() {
     { icon: Bell, label: t('moduleNotifications') },
   ];
   const canViewSettings = ctx.permissions.includes('settings:view');
+  // Members (and guardians with the `member` role) get a shortcut to their portal.
+  const portal = ctx.roles.includes('member') ? await listAccessibleMembers(ctx) : null;
 
   return (
     <div className="space-y-6 lg:space-y-8">
@@ -99,6 +103,34 @@ export default async function DashboardPage() {
       </header>
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-6">
+        {portal ? (
+          <Card className="border-primary/25 bg-primary/[0.03] md:col-span-2 xl:col-span-3">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                  <IdCard className="size-4" aria-hidden="true" />
+                </span>
+                {t('portalCardTitle')}
+              </CardTitle>
+              <CardDescription>{t('portalCardDescription')}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1.5 text-sm">
+                <p className="font-medium">
+                  {portal.self ? t('portalAccountLinked') : t('portalAccountMissing')}
+                </p>
+                <p className="text-muted-foreground">
+                  {t('portalFamilyCount', { count: portal.juniors.length })}
+                </p>
+              </div>
+              <Link href="/profile" className={buttonVariants({ className: 'sm:shrink-0' })}>
+                {t('portalProfileLink')}
+                <ArrowRight className="size-4" aria-hidden="true" />
+              </Link>
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

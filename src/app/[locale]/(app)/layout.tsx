@@ -3,6 +3,8 @@ import { redirect } from '@/i18n/navigation';
 import { ForbiddenError, UnauthorizedError } from '@/lib/errors';
 import { getInitials } from '@/lib/format';
 import { requireOrgContext, type OrgContext } from '@/modules/organizations/context';
+import type { Permission } from '@/modules/auth/permissions';
+import { getMemberScope, hasClubWideMemberScope } from '@/modules/members/service';
 import { logoutAction } from '@/modules/auth/actions';
 import { AppShell, type ShellNavItem } from '@/components/layout/app-shell';
 import { TennisBallMark } from '@/components/brand/tennis-ball-mark';
@@ -44,13 +46,32 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     throw error;
   }
 
-  const [navT, rolesT] = await Promise.all([getTranslations('Nav'), getTranslations('Roles')]);
+  const [navT, rolesT, scope] = await Promise.all([
+    getTranslations('Nav'),
+    getTranslations('Roles'),
+    getMemberScope(ctx),
+  ]);
   const roleLabels = ctx.roles.map((role) => rolesT(role));
+  const has = (permission: Permission) => ctx.permissions.includes(permission);
+  const canSeePortal =
+    scope.self !== null || scope.juniors.length > 0 || ctx.roles.includes('member');
 
   const navItems: ShellNavItem[] = [
     { href: '/dashboard', label: navT('dashboard'), icon: 'dashboard' },
   ];
-  if (ctx.permissions.includes('settings:view')) {
+  if (hasClubWideMemberScope(ctx)) {
+    navItems.push({ href: '/members', label: navT('members'), icon: 'members' });
+  }
+  if (has('invitations:invite_members') || has('invitations:invite_staff')) {
+    navItems.push({ href: '/invitations', label: navT('invitations'), icon: 'invitations' });
+  }
+  if (has('users:manage')) {
+    navItems.push({ href: '/staff', label: navT('staff'), icon: 'staff' });
+  }
+  if (canSeePortal) {
+    navItems.push({ href: '/profile', label: navT('profile'), icon: 'profile' });
+  }
+  if (has('settings:view')) {
     navItems.push({ href: '/settings', label: navT('settings'), icon: 'settings' });
   }
 

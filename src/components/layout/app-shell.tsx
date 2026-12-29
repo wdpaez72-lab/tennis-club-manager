@@ -2,7 +2,18 @@
 
 import { useState } from 'react';
 import { useTranslations } from 'next-intl';
-import { LayoutDashboard, LogOut, Menu, Settings, UserRound, type LucideIcon } from 'lucide-react';
+import {
+  CircleUserRound,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Menu,
+  Settings,
+  UserCog,
+  UserRound,
+  Users,
+  type LucideIcon,
+} from 'lucide-react';
 import { Link, usePathname } from '@/i18n/navigation';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -18,10 +29,14 @@ import {
 import { TennisBallMark } from '@/components/brand/tennis-ball-mark';
 import { logoutAction } from '@/modules/auth/actions';
 
-export type ShellNavIcon = 'dashboard' | 'settings';
+export type ShellNavIcon =
+  'dashboard' | 'members' | 'invitations' | 'staff' | 'profile' | 'settings';
+
+export type ShellNavHref =
+  '/dashboard' | '/members' | '/invitations' | '/staff' | '/profile' | '/settings';
 
 export interface ShellNavItem {
-  href: '/dashboard' | '/settings';
+  href: ShellNavHref;
   label: string;
   icon: ShellNavIcon;
 }
@@ -38,12 +53,19 @@ export interface AppShellProps {
 
 const NAV_ICONS: Record<ShellNavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
+  members: Users,
+  invitations: Mail,
+  staff: UserCog,
+  profile: UserRound,
   settings: Settings,
 };
 
 function isActivePath(pathname: string, href: string): boolean {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
+
+const BOTTOM_LINK_CLASS =
+  'flex min-w-[4.25rem] flex-1 shrink-0 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none';
 
 function NavLinks({ items, onNavigate }: { items: ShellNavItem[]; onNavigate?: () => void }) {
   const pathname = usePathname();
@@ -280,33 +302,40 @@ export function AppShell({
 
       {/* Mobile bottom navigation */}
       <nav aria-label={t('sectionMain')} className="bottom-safe fixed inset-x-3 z-30 lg:hidden">
-        <div className="flex items-center gap-1 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg shadow-primary/10 backdrop-blur">
-          {navItems.map((item) => {
-            const Icon = NAV_ICONS[item.icon];
-            const active = isActivePath(pathname, item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none',
-                  active
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                <Icon className="size-5" aria-hidden="true" />
-                <span className="w-full truncate text-center">{item.label}</span>
-              </Link>
-            );
-          })}
+        <div className="flex items-stretch gap-1 rounded-2xl border border-border bg-card/95 p-1.5 shadow-lg shadow-primary/10 backdrop-blur">
+          {/* Destinations scroll horizontally when the role has many sections; the drawer always lists all of them. */}
+          <div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {navItems.map((item) => {
+              const Icon = NAV_ICONS[item.icon];
+              const active = isActivePath(pathname, item.href);
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? 'page' : undefined}
+                  className={cn(
+                    BOTTOM_LINK_CLASS,
+                    active
+                      ? 'bg-primary text-primary-foreground'
+                      : 'text-muted-foreground hover:bg-muted hover:text-foreground',
+                  )}
+                >
+                  <Icon className="size-5" aria-hidden="true" />
+                  <span className="w-full truncate text-center">{item.label}</span>
+                </Link>
+              );
+            })}
+          </div>
+          <div className="my-auto h-9 w-px shrink-0 bg-border" aria-hidden="true" />
           <button
             type="button"
             onClick={() => setAccountOpen(true)}
-            className="flex min-w-0 flex-1 flex-col items-center gap-1 rounded-xl px-2 py-2 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+            className={cn(
+              BOTTOM_LINK_CLASS,
+              'min-w-0 flex-none basis-14 text-muted-foreground hover:bg-muted hover:text-foreground',
+            )}
           >
-            <UserRound className="size-5" aria-hidden="true" />
+            <CircleUserRound className="size-5" aria-hidden="true" />
             <span className="w-full truncate text-center">{t('account')}</span>
           </button>
         </div>

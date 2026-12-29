@@ -16,6 +16,10 @@
 /test-results
 /blob-report
 
+# local file storage (development/tests)
+/.storage/
+/.storage-test/
+
 # next.js
 /.next/
 /out/
